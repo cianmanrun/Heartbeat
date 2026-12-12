@@ -73,10 +73,14 @@ for src in site.rglob("*"):
         dest.parent.mkdir(parents=True, exist_ok=True)
         html = src.read_text(encoding="utf8")
         mint = src.stem if rel.parent.name == "c" else "main"
-        live = "https://hrtbt.fun/" + ("c/" + mint if mint != "main" else "")
-        html = html.replace('href="?live=1"', 'href="' + live + '"')
+        html = html.replace('<a href="?live=1">Live market</a>', '')
+        html = re.sub(r'<a href="https://hrtbt[.]fun/[^"]*" target="_blank" rel="noopener">Live site</a>',
+                      '<span id="marketStatus"></span>' if src.name == 'coins.html' else '', html)
+        html = html.replace('<span id="marketStatus"></span>', '<span id="marketStatus" role="status">Connecting</span>')
         html = re.sub(r'''(\b(?:href|src)=["']|url\(["']?)/(?!/)''', lambda m:m[1] + base + "/", html)
         html = html.replace("<html ", '<html data-mint="' + mint + '" ', 1)
+        for bundle in ("app.js", "coins.js"):
+            html = html.replace('/' + bundle + '"', '/' + bundle + '?v=live1"')
         adapter = '<script src="' + base + '/pages-adapter.js"></script>'
         html = html.replace("<meta charset", adapter + "<meta charset", 1) if "<meta charset" in html else html.replace("</head>",adapter + "</head>",1)
         assert adapter in html
@@ -86,9 +90,20 @@ for src in site.rglob("*"):
         js = js.replace('e.main?"/":"/c/"', 'e.main?"' + base + '/":"' + base + '/c/"') if src.name == "coins.js" else js
         if src.name == "use.js":
             js = js.replace('"/c/"', '"' + base + '/c/"').replace('"/sol.svg"', '"' + base + '/sol.svg"')
+        if src.name in ("app.js", "coins.js"):
+            js = 'import {followMarket} from "./feed.js";' + js
+            if src.name == "app.js":
+                start = js.index("function Bt(")
+                end = js.index("var Ot=performance.now()", start)
+                js = js[:start] + (root / "pages/chart-feed.js").read_text("utf8") + js[end:]
+            else:
+                start = js.index("if(document.documentElement.dataset.archive)return;let i=new WebSocket")
+                end = js.index("}draw(){", start)
+                js = js[:start] + (root / "pages/tile-feed.js").read_text("utf8") + js[end:]
         dest.write_text(js, encoding="utf8")
     else:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dest)
 shutil.copyfile(root / "pages" / "adapter.js", out / "pages-adapter.js")
+shutil.copyfile(root / "pages/feed.js", out / "feed.js")
 print(f"Published {len(history)} markets and {sum(m['rows'] for m in history.values())} trades.")
