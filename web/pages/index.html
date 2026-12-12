@@ -8,16 +8,33 @@
 <link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/index.css"><link rel="stylesheet" href="/assets/shared.css">
 <script defer src="/assets/navigation.js"></script>
-<script type="module" src="/assets/market.js"></script>
+<script type="module" src="/assets/market.js?v=stream2"></script>
 </head><body class="dashboard" data-mint="{{officialMint}}">
 <!--header-->
+<section class="stats" aria-label="Live totals">
+  <div class="stat"><div class="k">Last price</div><div class="v"><span class="i" id="feeI">&mdash;</span><span class="f" id="feeF"></span><span class="u" id="feeU">SOL</span></div><div class="s" id="feeS">&nbsp;</div></div>
+  <div class="stat"><div class="k">24h volume</div><div class="v"><span class="i" id="volI">&mdash;</span><span class="f" id="volF"></span><span class="u" id="volU">SOL</span></div><div class="s" id="volS">&nbsp;</div></div>
+  <div class="stat burn"><div class="k">24h high</div><div class="v"><span class="i" id="burnI">&mdash;</span><span class="f" id="burnF"></span><span class="u" id="highUnit">USD</span></div><div class="s" id="burnS">&nbsp;</div></div>
+  <div class="stat sup"><div class="k">24h low</div><div class="v"><span class="i" id="supI">&mdash;</span><span class="f" id="supF"></span><span class="u" id="lowUnit">USD</span></div><div class="s" id="supS">&nbsp;</div></div>
+  <div class="stat beat" id="beatStat"><div class="k" id="nbK">Since last trade</div><div class="v nb"><span class="i" id="nbI">&mdash;</span><span class="f" id="nbF"></span><span class="u">s</span></div><div class="pips" id="tm" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="v wv"><span class="i" id="bwV">&mdash;</span><span class="u" id="bwU">SOL</span></div><div class="s wv" id="bwS"></div><i class="wbar wv" aria-hidden="true"><b id="bwBar"></b></i></div>
+</section>
 
-<div class="metrics"><div class="metric-mode" role="group" aria-label="Metrics view"><button type="button" data-panel="pool-stats" aria-pressed="true">Pool market</button><button type="button" data-panel="project-stats" aria-pressed="false">Hertzline reserve</button></div><section id="pool-stats" class="stats" aria-label="Selected pool metrics"><div class="stat"><div class="k">Market</div><div class="v"><span class="i" id="pool-name">&mdash;</span><span class="u"></span></div></div><div class="stat"><div class="k">Price</div><div class="v"><span class="i" id="price">&mdash;</span><span class="u">USD</span></div></div><div class="stat"><div class="k">24h change</div><div class="v"><span class="i" id="change">&mdash;</span><span class="u">%</span></div></div><div class="stat"><div class="k">24h volume</div><div class="v"><span class="i" id="volume">&mdash;</span><span class="u">USD</span></div></div><div class="stat"><div class="k">Pool liquidity</div><div class="v"><span class="i" id="depth">&mdash;</span><span class="u">USD</span></div></div></section><section class="stats" id="project-stats" aria-label="Project metrics" hidden><div class="stat"><div class="k">Creator fees</div><div class="v"><span>&mdash;</span><span class="u">SOL</span></div></div><div class="stat"><div class="k">Liquidity added</div><div class="v"><span>&mdash;</span><span class="u">SOL</span></div></div><div class="stat"><div class="k">Buy impact</div><div class="v"><span>&mdash;</span><span class="u">%</span></div></div><div class="stat"><div class="k">Sell impact</div><div class="v"><span>&mdash;</span><span class="u">%</span></div></div><div class="stat"><div class="k">Reserve status</div><div class="s">Awaiting verified records</div></div></section></div>
-<div class="main"><section class="chart" aria-label="Selected market candlesticks">
-<div class="tf" id="tf" role="group" aria-label="Candle interval"><button type="button" data-seconds="1" aria-pressed="false">1s</button><button type="button" data-seconds="5" aria-pressed="false">5s</button><button type="button" data-seconds="15" aria-pressed="false">15s</button><button type="button" data-seconds="30" aria-pressed="false">30s</button><button type="button" data-seconds="60" aria-pressed="true">1m</button><button type="button" data-seconds="180" aria-pressed="false">3m</button><button type="button" data-seconds="300" aria-pressed="false">5m</button><button type="button" data-seconds="900" aria-pressed="false">15m</button><button type="button" data-seconds="3600" aria-pressed="false">1h</button></div>
-<div id="pair-label" class="chart-caption"></div><canvas id="cv" role="img" aria-label="Market candlestick chart"></canvas>
-<div class="chart-empty" id="notice" role="status"><span>Loading market data...</span></div></section>
-<aside class="feed"><div class="fh"><span class="ttl" id="trade-label">Recent pool swaps</span></div><div class="fl" id="trades"></div></aside></div>
-<footer class="foot"><div class="legend"><span id="market-source"></span><span id="freshness" role="status"></span></div>
-<div class="links"><a href="/docs/">How Hertzline works</a></div></footer>
+<div class="main">
+  <section class="chart">
+    <div class="tf" id="tf" role="group" aria-label="Candle size"><button type="button" data-tf="1" aria-pressed="true">1s</button><button type="button" data-tf="5">5s</button><button type="button" data-tf="15">15s</button><button type="button" data-tf="30">30s</button><button type="button" data-tf="60">1m</button><button type="button" data-tf="180">3m</button><button type="button" data-tf="300">5m</button><button type="button" data-tf="900">15m</button><button type="button" data-tf="3600">1h</button><button type="button" data-tf="all">All</button></div>
+    <canvas id="cv" aria-label="Live candle chart"></canvas>
+  </section>
+  <aside class="feed" aria-label="Trades">
+    <div class="fh"><span class="ttl" id="fhT">Trades</span><b id="fhC" hidden></b><span id="fhP" hidden></span><button class="x" id="fhX" type="button" hidden>Back to live</button></div>
+    <div class="fl" id="fl"></div>
+  </aside>
+</div>
+
+<footer class="foot">
+  <div class="legend">
+    <span><i class="hbc"></i><i class="hbc dn"></i>Trade volume</span>
+    <span><svg viewBox="0 0 10 10"><path d="M5 1.2 9.4 8.6H.6z"/></svg>Buy</span><span><svg viewBox="0 0 10 10"><path d="M5 8.8 9.4 1.4H.6z"/></svg>Sell</span><span id="marketStatus" role="status">Connecting</span></div>
+  <div class="links"><button id="reserveView" type="button" aria-pressed="false">Reserve</button><a href="/docs/">Docs</a></div>
+</footer>
 </body></html>

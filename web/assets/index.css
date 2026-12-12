@@ -1,10 +1,11 @@
 
+
   @font-face { font-family: "Geist"; src: url(fonts/geist.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
   @font-face { font-family: "Geist Mono"; src: url(fonts/geist-mono.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
   :root {
     --bg: #0a0a0b; --fg: #f2f3f4; --muted: #868b94; --faint: #555a63; --hair: #24272c; --hb: #f2f3f4; --hbup: #f2f3f4; --hbdown: #7d838d;
     --up: #22ab94; --down: #f23645; --burn: #ff7a3d;
-    --heart: var(--fg); 
+    --heart: var(--fg);
     --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
     --mono: "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
     --pad: clamp(18px, 3vw, 44px);
@@ -39,12 +40,12 @@
   .v .u { font-size: 0.36em; letter-spacing: 0; color: var(--muted); margin-left: 0.5em; }
   .burn .v .i { color: var(--burn); }
   .s { font: 13px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  
+
   .beat { margin-left: auto; }
   .pips { display: flex; gap: 3px; align-items: center; height: 18px; }
   .pips i { width: 24px; height: 3px; border-radius: 1px; background: var(--heart); opacity: 0.2; }
   .pips i.on { opacity: 1; }
-  
+
   .stat.beat .wv { display: none; }
   .stat.beat.wait .nb, .stat.beat.wait .pips { display: none; }
   .stat.beat.wait .wv { display: flex; }
@@ -61,7 +62,7 @@
   .tf button:hover { color: var(--fg); }
   .tf button[aria-pressed="true"] { color: var(--fg); background: var(--hair); }
 
-  
+
   .feed { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; padding: 0 var(--pad) 0 8px; font: 12px var(--mono); font-variant-numeric: tabular-nums; contain: layout paint; }
   .fh { display: flex; align-items: center; gap: 10px; height: 30px; color: var(--muted); white-space: nowrap; }
   .fh .ttl { font: 13px var(--sans); }
@@ -88,7 +89,7 @@
   .links a:hover { color: var(--fg); }
   .pw { color: var(--faint, #555a63); font-size: 11px; opacity: .8; } .pw b { color: inherit; font-weight: 400; } a.pw:hover { color: var(--muted); opacity: 1; }
 
-  
+
   #veil { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--bg); transition: opacity 0.26s ease-in-out; animation: veil-out 0.25s ease-out 4s forwards; }
   #veil svg { width: 46px; height: 46px; display: block; overflow: visible; fill: var(--heart); }
   #veil rect { transform-box: fill-box; transform-origin: center; animation: veil-beat 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) infinite; animation-delay: calc(var(--k) * 28ms); }
@@ -103,13 +104,15 @@
     nav { display: none; } .stats { gap: 16px 26px; } .legend span:nth-child(n+4) { display: none; } .links { display: none; }
     .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 168px; } .feed { padding-left: var(--pad); }
   }
-.metric-mode { display:flex; gap:16px; padding:0 var(--pad); font:12px var(--mono); }
-.metric-mode button { color:var(--muted); }
-.metric-mode button[aria-pressed="true"] { color:var(--fg); }
-.chart-caption { position:absolute; top:34px; left:var(--pad); z-index:1; color:var(--muted); font:12px var(--mono); }
-#trades { overflow:auto; }
-#trades .r { grid-template-columns: minmax(68px,1fr) 34px minmax(80px,1fr) minmax(62px,1fr); }
-#trades .r span:nth-last-child(-n+2) { text-align:right; }
-#trades .r:hover { color:var(--fg); }
-.foot .legend { white-space:normal; flex-wrap:wrap; gap:4px 16px; }
-@media(max-width:980px){ .foot .legend span {display:inline;} }
+
+#marketStatus { display:inline; }
+@media(max-width:980px){.dashboard .foot .legend #marketStatus {display:inline;} }
+
+/* Preserve the original counter footprints as the market labels and figures change. */
+@media (min-width:981px) {
+  .stats { --counter-size:clamp(28px,3.5vw,52px); }
+  .stats > :nth-child(1) {min-width:calc(5.95 * var(--counter-size));}
+  .stats > :nth-child(2) {min-width:calc(6.53 * var(--counter-size));}
+  .stats > :nth-child(3) {min-width:calc(3.81 * var(--counter-size));}
+  .stats > :nth-child(4) {min-width:calc(5.58 * var(--counter-size));}
+}
