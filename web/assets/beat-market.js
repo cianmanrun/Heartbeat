@@ -18,7 +18,6 @@ set("fhT","$BEAT trades");
 set("reserveView","Chart preview");
 el("reserveView").onclick = () => { location.search = "?view=chart-preview"; };
 el("cv").setAttribute("aria-label","Heartbeat $BEAT market cap in USD");
-el("chartMessage").firstElementChild.textContent = "Loading $BEAT trades";
 document.body.classList.add("beat-feed");
 
 let initialSupply, circulating, solUsd, totals;
@@ -69,7 +68,7 @@ function feedStatus(message) {
 function retrySnapshot() {
   disconnect();
   if (paused) return;
-  feedStatus(loaded ? "Reconnecting" : "Retrying $BEAT feed");
+  feedStatus(loaded ? "Reconnecting" : "Retrying Hertzline chart");
   clearTimeout(retry);
   retry=setTimeout(refresh,reconnectDelay);
   reconnectDelay=Math.min(reconnectDelay*2,15000);
