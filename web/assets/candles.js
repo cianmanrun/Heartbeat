@@ -335,7 +335,8 @@ function dollarCap(value) {
   if (value >= 1e3) return "$" + (value / 1e3).toFixed(1) + "K";
   return "$" + value.toFixed(2);
 }
-var ot = (e) => officialMarket && M.dataset.quote==="SOL" ? Number(e.toPrecision(5))+" SOL" : heartbeat ? dollarCap(e) : (Ye === "USD" ? "$" : "") + Number(e.toPrecision(6)),
+const unitPrice = new Intl.NumberFormat("en-US",{maximumSignificantDigits:5});
+var ot = (e) => officialMarket ? (M.dataset.quote==="USD" ? "$"+unitPrice.format(e) : unitPrice.format(e)+" SOL") : heartbeat ? dollarCap(e) : (Ye === "USD" ? "$" : "") + Number(e.toPrecision(6)),
   An = ot,
   Sn = (e) =>
     e < 0.001
@@ -726,7 +727,7 @@ function Ln(e, t) {
     (i.textBaseline = "middle"),
     a === f - 1 &&
       ((i.fillStyle = A.fg),
-      i.fillText(ot(G * Ee), Math.min(ne - 54, r(f - 1) + u / 2 + 10), be(G))));
+      i.fillText(ot(G * Ee), Math.min(ne - i.measureText(ot(G * Ee)).width - 3, r(f - 1) + u / 2 + 10), be(G))));
   {
     ((i.font = A.axisFont), (i.fillStyle = A.faint), (i.textAlign = "center"));
     let s = (150 / u) * E,
@@ -1042,12 +1043,12 @@ function marketLegend() {
   heartbeat = true;
 }
 
-export function officialRows(rows, reset, supply, usd, symbol) {
+export function officialRows(rows, reset, usd, symbol) {
   officialMarket = true;
   units(symbol,"SOL");
   marketLegend();
-  const scale = supply * (usd || 1);
-  if (Ee !== scale) beatValuation(supply, usd || 1);
+  const scale = usd || 1;
+  if (Ee !== scale) beatValuation(1, scale);
   if (reset) loadTrades(rows);
   else if(rows.length){
     const before=f,now=performance.now(),tip=revealedIndex(now);

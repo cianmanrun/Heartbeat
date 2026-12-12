@@ -7,13 +7,29 @@ const chain="solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 const native="So11111111111111111111111111111111111111112";
 const address=s=>typeof s==="string"&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 const sortTrades=(a,b)=>b.time-a.time||b.slot-a.slot||b.index-a.index||b.event-a.event;
+async function solUsd(redis){
+  const key="hz:quote:sol-usd:1";
+  const cached=await redis("GET",key);
+  if(cached!==null)return Number(cached)||null;
+  try{
+    const response=await fetch("https://api.coinbase.com/v2/prices/SOL-USD/spot",{signal:AbortSignal.timeout(1800)});
+    if(!response.ok)throw Error("Spot quote unavailable");
+    const {data}=await response.json(),price=Number(data?.amount);
+    if(data?.base!=="SOL"||data.currency!=="USD"||!Number.isFinite(price)||price<=0)throw Error("Invalid quote");
+    await redis("SET",key,String(price),"EX",30);
+    return price;
+  }catch{
+    await redis("SET",key,"0","NX","EX",5);
+    return null;
+  }
+}
 async function tape(rpc,redis,mint){
   const id=mint.toString(),key="hz:official:tape:1:"+id;
   const cache=JSON.parse(await redis("GET",key)||"null");
   if(cache&&Date.now()-cache.checkedAt<900)return cache;
   const pool=canonicalPumpPoolPda(mint).toString(),curve=bondingCurvePda(mint).toString();
   const byKey=new Map((cache?.trades||[]).map(t=>[t.key,t]));
-  let usd=cache?.usd||null;
+  let usd=null;
   try{
     const r=await fetch("https://frontend-api-v3.pump.fun/trades/"+chain+"/"+id+"?limit=100",{signal:AbortSignal.timeout(4000)});
     if(!r.ok)throw Error("Trade index unavailable");
@@ -125,7 +141,7 @@ module.exports=async function market(req,res,redis){
   if(req.query.action==="official-tape"){
     const [data,stored]=await Promise.all([tape(rpc,redis,mint),redis("GET","hz:official:market:"+id)]);
     const c=stored&&JSON.parse(stored);
-    return res.json({...data,coin:c?{mint:id,symbol:c.symbol,supply:c.supply,decimals:c.decimals}:null});
+    return res.json({...data,usd:data.usd||await solUsd(redis),coin:c?{mint:id,symbol:c.symbol,supply:c.supply,decimals:c.decimals}:null});
   }
   return res.json(await metrics(rpc,redis,mint));
 };
@@ -152,5 +168,5 @@ module.exports.initialSnapshot=async function initialSnapshot(rpc,redis,mint){
   const [trades,stats]=await Promise.all([tape(rpc,redis,mint),metrics(rpc,redis,mint)]);
   const {symbol,supply,initialSupply,decimals,mint:id}=stats.coin;
   return {mint:id,at:Date.now(),metrics:{...stats,coin:{mint:id,symbol,supply,initialSupply,decimals}},
-    tape:{mint:id,trades:trades.trades.slice(0,32),usd:trades.usd,delayed:!!trades.delayed}};
+    tape:{mint:id,trades:trades.trades.slice(0,32),usd:trades.usd||await solUsd(redis),delayed:!!trades.delayed}};
 };

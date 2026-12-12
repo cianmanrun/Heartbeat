@@ -1,4 +1,4 @@
-import {officialRows} from "./candles.js?v=livetrack2";
+import {officialRows} from "./candles.js?v=unitprice1";
 const api="https://hertzline-market-feed.vercel.app/api/creator";
 const el=id=>document.getElementById(id);
 function value(id,n,digits){
@@ -23,7 +23,7 @@ export function start(mint,initial){
   const nextValue=el("nbI").parentElement;
   nextValue.classList.add("execution-state");
   nextValue.querySelector(".u").hidden=true;
-  officialRows([],true,1,1,"HERTZLINE");
+  officialRows([],true,null,"HERTZLINE");
   function renderStats(){
     if(!coin||!metrics)return;
     const supply=Number(coin.supply)/10**coin.decimals,initial=Number(coin.initialSupply)/10**coin.decimals;
@@ -55,13 +55,14 @@ export function start(mint,initial){
     }
     el("nbK").title=metrics.mmState?"Hertzline executor: "+metrics.mmState:"No MM execution is scheduled for this market.";
     el("cv").dataset.quote=usd?"USD":"SOL";
-    el("cv").setAttribute("aria-label",coin.symbol+" market cap area chart in "+(usd?"USD":"SOL"));
+    el("cv").setAttribute("aria-label",coin.symbol+" unit price in "+(usd?"USD":"SOL"));
     el("fhT").textContent="$"+coin.symbol+" trades";
   }
   function renderRows(){
     if(!coin||!tape)return;
     const actions=new Map((metrics?.actions||[]).filter(a=>a.action!=="burn").map(a=>[a.hash,a]));
-    const supply=Number(coin.supply)/10**coin.decimals;
+    el("cv").dataset.quote=usd?"USD":"SOL";
+    el("cv").setAttribute("aria-label",coin.symbol+" unit price in "+(usd?"USD":"SOL"));
     let relabel=false;
     for(const t of tape.trades){
       const amount=t.amount??t.rawTokens/10**coin.decimals;
@@ -89,7 +90,7 @@ export function start(mint,initial){
     if(rows.length>4096){rows.splice(0,rows.length-3072);known=new Map(rows.map(t=>[t.key,t]));reset=true;}
     if(!rows.length)return;
     const rebuild=reset||relabel||ordered.some((t,i)=>t.key!==rows[i]?.key);
-    officialRows(rebuild?rows:rows.slice(ordered.length),rebuild,supply,usd,coin.symbol);
+    officialRows(rebuild?rows:rows.slice(ordered.length),rebuild,usd,coin.symbol);
     reset=false;ordered=rows;
     el("chartMessage").hidden=true;
   }
@@ -117,7 +118,7 @@ export function start(mint,initial){
     if(!tape.trades.length)el("chartMessage").querySelector("strong").textContent="Waiting for the first confirmed swap";
   }
   refresh("official-tape",1000,data=>{
-    tape=data;if(!coin&&data.coin)coin=data.coin;if(data.usd>0)usd=data.usd;
+    tape=data;if(!coin&&data.coin)coin=data.coin;usd=data.usd>0?data.usd:null;
     if(coin)el("fhT").textContent="$"+coin.symbol+" trades";
     if(!ordered.length&&!tape.trades.length)el("chartMessage").querySelector("strong").textContent="Waiting for the first confirmed swap";
     el("marketStatus").textContent=data.delayed?"Reconnecting":"";el("marketStatus").hidden=!data.delayed;
