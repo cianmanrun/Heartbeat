@@ -180,6 +180,7 @@ function Kt() {
   if (!f) {
     hideMarker();
     lane.replaceChildren();
+    if (officialMarket) lane.append(categoryBoxes);
     markerRecords.clear();
     plottedEvents.clear();
     plotLayer.replaceChildren();
@@ -361,6 +362,20 @@ c("buyLegend").insertAdjacentHTML("afterbegin", sn[4]);
 c("sellLegend").insertAdjacentHTML("afterbegin", sellIcon);
 const eventLabels = ["", "Step", "Support", "Return", "Buy", "Burn"];
 const lane = c("chartEvents");
+const marketTypes = [4, 2, 1, 3, 5];
+const categoryBoxes = document.createElement("div");
+categoryBoxes.className = "operation-categories";
+categoryBoxes.setAttribute("role","group");
+categoryBoxes.setAttribute("aria-label","Hertzline operation types");
+for (const type of marketTypes) {
+  const name = eventLabels[type];
+  const button = document.createElement("button");
+  button.type = "button";
+  button.innerHTML = sn[type];
+  button.append(name);
+  button.setAttribute("aria-label", name + " - no confirmed marker in view");
+  categoryBoxes.append(button);
+}
 const detail = c("eventDetail");
 const markerRecords = new Map();
 const plottedEvents = new Map();
@@ -497,6 +512,12 @@ function renderEvents(first, last, xAt, volumeHeight) {
       button.remove();
       markerRecords.delete(key);
     }
+  }
+  if (officialMarket && !visible.size) {
+    if (!categoryBoxes.isConnected) lane.append(categoryBoxes);
+  } else if (categoryBoxes.isConnected) {
+    if (categoryBoxes.contains(activeMarker)) hideMarker();
+    categoryBoxes.remove();
   }
   for (const [key, pin] of plottedEvents) {
     if (!visiblePins.has(key)) {
@@ -993,11 +1014,11 @@ function marketLegend() {
   if (!heartbeat) {
     const legend = document.querySelector(".legend");
     const status = c("marketStatus");
-    const categories = [[4,"Buy"],[2,"Support"],[1,"Step"],[3,"Return"],[5,"Burn"]];
     const key = document.createElement("span");
     key.innerHTML = '<i class="hbc"></i><i class="hbc dn"></i>Hertzline only';
     legend.replaceChildren(key);
-    for (const [type,name] of categories) {
+    for (const type of marketTypes) {
+      const name = eventLabels[type];
       const item = document.createElement("span");
       item.innerHTML = sn[type];
       item.append(name);

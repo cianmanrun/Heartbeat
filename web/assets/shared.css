@@ -80,8 +80,11 @@ body[data-preview] #cv { top:90px; height:calc(100% - 90px); }
   .mm-wallet { max-width:100%; white-space:normal; }
 }
 
-#chartEvents { position:absolute; left:0; right:0; height:26px; pointer-events:none; }
+#chartEvents { position:absolute; left:0; right:0; bottom:24px; height:26px; pointer-events:none; }
 #chartEvents button { position:absolute; top:1px; height:24px; display:flex; align-items:center; justify-content:center; gap:3px; pointer-events:auto; cursor:pointer; color:var(--fg); background:var(--bg); border:1px solid var(--hair); border-radius:4px; font:10px var(--mono); }
+#chartEvents .operation-categories { display:flex; align-items:center; gap:4px; padding:1px 4px; }
+#chartEvents .operation-categories button { position:static; padding:0 6px; color:var(--muted); }
+#chartEvents .operation-categories .event-icon { color:inherit; }
 #chartEvents button:hover, #chartEvents button:focus-visible { border-color:var(--muted); }
 .event-icon { width:12px; height:12px; flex:none; }
 .event-icon.event-5 { color:var(--burn); }

@@ -1,4 +1,4 @@
-import {officialRows} from "./candles.js?v=market3";
+import {officialRows} from "./candles.js?v=eventboxes";
 const api="https://hertzline-market-feed.vercel.app/api/creator";
 const el=id=>document.getElementById(id);
 function value(id,n,digits){
