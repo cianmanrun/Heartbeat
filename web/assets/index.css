@@ -68,6 +68,9 @@
   .fh .ttl { font: 13px var(--sans); }
   .fh b { color: var(--fg); font-weight: 500; }
   .fh .x { margin-left: auto; height: 22px; padding: 0 8px; border: 1px solid var(--hair); border-radius: 6px; font: 12px var(--sans); color: var(--fg); }
+  .fh:has(#fhX:not([hidden])) .mm-receipt { display:none; }
+  .fh #fhP { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .fh #fhX { flex:none; }
   .fh .x:hover { background: var(--hair); }
   .fl { overflow: hidden; }
   .r { display: grid; grid-template-columns: 86px 126px minmax(0, 1fr) 46px; align-items: center; gap: 8px; height: 26px; white-space: nowrap; color: var(--muted); }
