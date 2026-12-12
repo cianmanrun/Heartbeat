@@ -103,3 +103,13 @@
     nav { display: none; } .stats { gap: 16px 26px; } .legend span:nth-child(n+4) { display: none; } .links { display: none; }
     .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 168px; } .feed { padding-left: var(--pad); }
   }
+.metric-mode { display:flex; gap:16px; padding:0 var(--pad); font:12px var(--mono); }
+.metric-mode button { color:var(--muted); }
+.metric-mode button[aria-pressed="true"] { color:var(--fg); }
+.chart-caption { position:absolute; top:34px; left:var(--pad); z-index:1; color:var(--muted); font:12px var(--mono); }
+#trades { overflow:auto; }
+#trades .r { grid-template-columns: minmax(68px,1fr) 34px minmax(80px,1fr) minmax(62px,1fr); }
+#trades .r span:nth-last-child(-n+2) { text-align:right; }
+#trades .r:hover { color:var(--fg); }
+.foot .legend { white-space:normal; flex-wrap:wrap; gap:4px 16px; }
+@media(max-width:980px){ .foot .legend span {display:inline;} }
