@@ -2,21 +2,27 @@
 const assert=require("node:assert/strict");
 const bs58=require("bs58").default;
 const {PUMP_AMM_PROGRAM_ID,pumpAmmJson}=require("@pump-fun/pump-swap-sdk");
-const {NATIVE_MINT}=require("@solana/spl-token");
-const {signalFromSwap,stillCurrent}=require("./external-flow.cjs");
+const {NATIVE_MINT,TOKEN_PROGRAM_ID}=require("@solana/spl-token");
+const {netSignal,stillCurrent}=require("./external-flow.cjs");
 const {choose}=require("./official-mm.cjs");
 const identity=require("../beat-feed/authority.json");
 const before=20000000000n, size=300000000n, now=1700000000000;
-function fixture(buy,user="outside"){
+function signalFromSwap(tx,m,receipts,when){ return netSignal([tx],m,receipts,when); }
+function fixture(buy,user="outside",startQuote=before,startBase=before,move=size){
   const mint="mint",pool="pool",quoteVault="quoteVault",baseVault="baseVault";
-  const quote=before+(buy?size:-size), base=before+(buy?-size:size);
+  const quote=startQuote+(buy?move:-move), base=startBase+(buy?-move:move);
   const accounts=[pool,user,"config",mint,NATIVE_MINT.toString(),"userBase","userQuote",baseVault,quoteVault];
-  const def=pumpAmmJson.instructions.find(ix=>ix.name===(buy?"buy":"sell"));
+  const def=pumpAmmJson.instructions.find(ix=>ix.name===(buy?"buy_v2":"sell_v2"));
   const swap={accounts,programId:PUMP_AMM_PROGRAM_ID,data:bs58.encode(Uint8Array.from(def.discriminator))};
-  const balances=(b,q)=>[b,q].map((n,i)=>({mint:accounts[3+i],accountIndex:7+i,owner:pool,uiTokenAmount:{amount:String(n)}}));
+  const balances=(b,q)=>[b,q].map((n,i)=>({mint:accounts[3+i],accountIndex:7+i,owner:pool,uiTokenAmount:{amount:String(n)}}))
+    .concat({mint,accountIndex:5,owner:user,uiTokenAmount:{amount:String(2n*before-b)}});
+  const transfer=(from,to)=>({programId:TOKEN_PROGRAM_ID,stackHeight:2,parsed:{type:"transfer",
+    info:{source:from,destination:to,amount:String(move)}}});
+  const legs=[transfer(buy?baseVault:"userBase",buy?"userBase":baseVault),
+    transfer(buy?"userQuote":quoteVault,buy?quoteVault:"userQuote")];
   const tx={slot:123,blockTime:now/1000,transaction:{signatures:["source"],message:{
     accountKeys:accounts.map((pubkey,i)=>({pubkey,signer:i===1})),instructions:[swap]}},
-    meta:{err:null,preTokenBalances:balances(before,before),postTokenBalances:balances(base,quote)}};
+    meta:{err:null,innerInstructions:[{index:0,instructions:legs}],preTokenBalances:balances(startBase,startQuote),postTokenBalances:balances(base,quote)}};
   const m={mint,base,effective:quote,depth:quote,s:{poolKey:pool,poolQuoteAmount:quote,pool:{
     poolBaseTokenAccount:baseVault,poolQuoteTokenAccount:quoteVault,creator:"poolCreator",coinCreator:"issuer"}}};
   return {m,tx};
@@ -51,6 +57,30 @@ async function check(){
   tx.transaction.message.instructions.pop();
   tx.meta.preTokenBalances=tx.meta.postTokenBalances;
   assert.equal(signalFromSwap(tx,m,[],now),null);
+  const first=fixture(false),small=50000000n;
+  const second=fixture(true,"outside",before-size,before+size,small);
+  second.tx.transaction.signatures[0]="newer"; second.tx.slot++;
+  const chain=[second.tx,first.tx];
+  const window=netSignal(chain,second.m,[],now);
+  assert.equal(window.displacement,size-small);
+  assert.deepEqual(window.sourceSignatures,["newer","source"]);
+  assert.equal(netSignal(chain,second.m,[{mint:"mint",slot:second.tx.slot,sourceSignature:"newer",sourceSignatures:window.sourceSignatures}],now),null);
+  assert.equal(netSignal(chain,second.m,[{sourceSignature:"source"}],now),null);
+  for(const recovery of [180000000n,size]){
+    const rebound=fixture(true,"outside",before-size,before+size,recovery);
+    rebound.tx.transaction.signatures[0]="recovered";
+    assert.equal(netSignal([rebound.tx,first.tx],rebound.m,[],now),null);
+  }
+  const routed=fixture(false);
+  const outer=routed.tx.transaction.message.instructions;
+  const inner=routed.tx.meta.innerInstructions[0].instructions;
+  inner.forEach(ix=>ix.stackHeight=3);
+  inner.unshift({...outer[0],stackHeight:2,accounts:outer[0].accounts.map((v,i)=>i===1?"routerPDA":v)});
+  outer[0]={programId:"router",accounts:["outside","pool"]};
+  assert.equal(netSignal([routed.tx],routed.m,[],now).displacement,size);
+  // Same vault movement outside of the authorized swap subtree is ineligible.
+  inner[inner.length-1].stackHeight=2;
+  assert.equal(netSignal([routed.tx],routed.m,[],now),null);
   console.log("Verified both trade directions, inventory labels, independent-signer checks, vault deltas, expiry and replay rejection.");
 }
 check().catch(e=>{console.error(e);process.exitCode=1;});

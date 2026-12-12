@@ -74,7 +74,7 @@
     </section>
     <section class="way" id="actions">
       <h2>Official wallet rules</h2>
-      <p>The executor is scheduled to check the official HERTZLINE market every minute. An in-progress scan or pending transaction can delay the next action. For swaps, the executor checks the latest finalized direct swap in the canonical HERTZLINE/SOL PumpSwap pool. A qualifying external swap must move at least 1% of the prior SOL reserve. The signal lasts 90 seconds and both vault balances must still match at submission. Known project signers, previously used signals and ambiguous transactions are excluded. Inventory share is the SOL value of the wallet's tracked tokens divided by that value plus available trading SOL.</p>
+      <p>The executor is scheduled to check the official HERTZLINE market every minute. An in-progress scan or pending transaction can delay the next action. For swaps, the executor reads up to 75 seconds of finalized activity in the canonical HERTZLINE/SOL PumpSwap pool. Direct and routed swaps count when the pool transfers and the external signers' token change agree. Purchases and sales offset each other. The remaining move must reach 1% of the starting SOL reserve. Unverified changes break the observation window. The oldest contributing swap must be less than 90 seconds old, and both vault balances must still match at submission. Known project signers, previously used signals and ambiguous transactions are excluded. Inventory share is the SOL value of the wallet's tracked tokens divided by that value plus available trading SOL.</p>
       <table aria-label="Official wallet actions">
         <thead><tr><th scope="col">Action</th><th scope="col">When it can execute</th></tr></thead>
         <tbody>

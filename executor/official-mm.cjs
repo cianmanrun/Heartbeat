@@ -135,7 +135,7 @@ async function runOfficial(rpc,mm,mint,cash,guard){
   if(!choice)return "idle";
   const order=await plan(m,choice.action,choice.amount);
   if(!signal)return submit(rpc,mm,{...order,guard});
-  return submit(rpc,mm,{...order,guard,sourceSignature:signal.signature,
+  return submit(rpc,mm,{...order,guard,sourceSignature:signal.signature,sourceSignatures:signal.sourceSignatures,
     checkSignal:()=>flow.stillCurrent(rpc,m,signal)});
 }
 module.exports={market,choose,plan,runOfficial};

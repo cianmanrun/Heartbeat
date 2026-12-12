@@ -36,7 +36,7 @@ async function reconcile(rpc,approvedMint) {
     await rpc.sendRawTransaction(Buffer.from(p.wire,"base64"),{maxRetries:1,preflightCommitment:"confirmed"});
   return "waiting_confirmation";
 }
-async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,owner=null,officialDebit=0,burnLedger="0",tokenDelta="0",guard,sourceSignature,checkSignal}) {
+async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,owner=null,officialDebit=0,burnLedger="0",tokenDelta="0",guard,sourceSignature,sourceSignatures,checkSignal}) {
   if (fs.existsSync(pending)) throw Error("Outstanding transaction");
   const day=usage();
   if (!withinBudget(kind,budget,day)) return "budget_limit";
@@ -66,7 +66,7 @@ async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,
   if(checkSignal && !await checkSignal())return "idle";
   const signature=bs58.encode(tx.signatures[0]);
   const tmp=pending+".new";
-  fs.writeFileSync(tmp,JSON.stringify({signature,sourceSignature,lastValidBlockHeight,kind,mint:mint.toBase58(),owner,budget,burnLedger,tokenDelta,wire:bytes.toString("base64")}),{flush:true});
+  fs.writeFileSync(tmp,JSON.stringify({signature,sourceSignature,sourceSignatures,lastValidBlockHeight,kind,mint:mint.toBase58(),owner,budget,burnLedger,tokenDelta,wire:bytes.toString("base64")}),{flush:true});
   fs.renameSync(tmp,pending);
   const sent=await rpc.sendRawTransaction(bytes,{maxRetries:1,preflightCommitment:"confirmed",minContextSlot:before.context.slot});
   if (sent!==signature) throw Error("Unexpected transaction signature");
