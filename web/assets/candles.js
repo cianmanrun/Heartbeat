@@ -2,6 +2,8 @@ function Ht(e, t) {
   let n = e - t * 1e3;
   return n >= -1e3 && n <= 3e3 ? e : t * 1e3;
 }
+let heartbeat = false;
+const eventNames = ["Trader", "Heartbeat step", "Heartbeat support", "Heartbeat return", "Heartbeat buy", "Heartbeat burn"];
 var c = (e) => document.getElementById(e),
   Ee = 1,
   Le = "SOL",
@@ -131,7 +133,7 @@ function Mt(e, t) {
     return;
   }
   let n = Math.floor(Ht(D[e], Te[e]) / 1e3 / E),
-    o = Y[e],
+    o = heartbeat && P[e] < 0.001 && f ? K[f - 1] : Y[e],
     r = f - 1;
   if (r < 0 || U[r] < n) {
     (f === y &&
@@ -148,9 +150,10 @@ function Mt(e, t) {
       (Se = S(Se, y))),
       (r = f++),
       (U[r] = n));
-    ((ze[r] = o),
-      (Z[r] = o),
-      (ee[r] = o),
+    const open = heartbeat && r ? K[r - 1] : o;
+    ((ze[r] = open),
+      (Z[r] = Math.max(open, o)),
+      (ee[r] = Math.min(open, o)),
       (Ae[r] = 0),
       (me[r] = 0),
       (Ge[r] = 0),
@@ -162,7 +165,15 @@ function Mt(e, t) {
           w >= r - 1 - 1e-6 &&
           (oe >= 0 || m ? (Oe = !0) : (w = r))));
   } else (o > Z[r] && (Z[r] = o), o < ee[r] && (ee[r] = o));
-  ((K[r] = o), (Se[r] = e + 1), ((k[e] & 2 ? Ae : me)[r] += P[e]), (Ge[r] = 1));
+  K[r] = o;
+  Se[r] = e + 1;
+  if (heartbeat) {
+    (k[e] & 1 ? me : Ae)[r] += P[e];
+    if (!(k[e] & 1)) Ge[r] = 1;
+  } else {
+    (k[e] & 2 ? Ae : me)[r] += P[e];
+    Ge[r] = 1;
+  }
 }
 function Kt() {
   ((ie = f * te < xt()),
@@ -300,7 +311,12 @@ function Qt() {
 }
 new ResizeObserver(Qt).observe(M);
 Qt();
-var ot = (e) => (Ye === "USD" ? "$" : "") + Number(e.toPrecision(6)),
+function dollarCap(value) {
+  if (value >= 1e6) return "$" + (value / 1e6).toFixed(2) + "M";
+  if (value >= 1e3) return "$" + (value / 1e3).toFixed(1) + "K";
+  return "$" + value.toFixed(2);
+}
+var ot = (e) => heartbeat ? dollarCap(e) : (Ye === "USD" ? "$" : "") + Number(e.toPrecision(6)),
   An = ot,
   Sn = (e) =>
     e < 0.001
@@ -488,6 +504,7 @@ function Ln(e, t) {
       fe = be(Z[s]) - 6 - q / 2,
       J = q + 3;
     for (let ue = qe[s]; ue < Se[s]; ue++) {
+      if (heartbeat && !(k[ue] & 1)) continue;
       let ge = k[ue] & 2,
         Ie = V[ue],
         Q = ge ? (Ie === 3 ? 3 : 1) : Ie === 5 ? 5 : Ie === 2 ? 2 : 4,
@@ -601,7 +618,7 @@ function nt(e, t, n) {
   e.r.dataset.signature = rowLinks[t] || "";
   let r = k[t] & 1,
     a = k[t] & 2,
-    d = a ? 3 : 4,
+    d = heartbeat ? (n ? 5 : r ? V[t] : 0) : a ? 3 : 4,
     B = new Date(D[t]);
   ((e.t.textContent =
     De(B.getHours()) + ":" + De(B.getMinutes()) + ":" + De(B.getSeconds())),
@@ -609,7 +626,7 @@ function nt(e, t, n) {
     e.rs !== d &&
       ((e.rs = d),
       (e.ic.innerHTML = sn[d]),
-      (e.wl.textContent = a ? "Sell" : "Buy"),
+      (e.wl.textContent = heartbeat ? eventNames[d] : a ? "Sell" : "Buy"),
       (e.r.className = d ? "r hb" : "r")),
     (e.a.innerHTML =
       d === 5
@@ -732,7 +749,7 @@ function Ut(e, t) {
       Math.abs(n - G) < n * 1e-7 && (G = n));
   }
   (Qe > 0 && t - _t > 70 && (xn(Qe), (Qe = 0), (_t = t)),
-    updateAge(),
+    heartbeat ? dn(t) : updateAge(),
     Ln(e, t),
     En());
 }
@@ -800,3 +817,46 @@ en.addEventListener("click", (event) => {
   if (hash && /^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(hash))
     window.open("https://solscan.io/tx/" + hash, "_blank", "noopener");
 });
+
+export function beatValuation(circulating, solUsd) {
+  Ee = circulating * solUsd;
+  Be = "";
+  xe.forEach(row => row.k = -1);
+}
+
+export function beatRows(view, offset, count, sequence, reset) {
+  if (!heartbeat) {
+    const legend = document.querySelector(".legend");
+    const status = c("marketStatus");
+    const categories = [[4,"Buy"],[2,"Support"],[1,"Step"],[3,"Return"],[5,"Burn"]];
+    const key = document.createElement("span");
+    key.innerHTML = '<i class="hbc"></i><i class="hbc dn"></i>Heartbeat only';
+    legend.replaceChildren(key);
+    for (const [type,name] of categories) {
+      const item = document.createElement("span");
+      item.innerHTML = sn[type];
+      item.append(name);
+      legend.append(item);
+    }
+    legend.append(status);
+  }
+  heartbeat = true;
+  if (reset) {
+    l = 0;
+    H = sequence;
+    Be = "";
+    xe.forEach(row => row.k = -1);
+  }
+  for (let row = 0; row < count; row++) {
+    gt(view, offset + 32 * row);
+    if (!reset) Mt(l - 1, true);
+  }
+  if (reset) At();
+  if (l) yt = reset ? performance.now() - Math.max(0, Date.now() - D[l - 1]) : performance.now();
+  M.dataset.trades = String(l);
+  M.dataset.sequence = String(H + l);
+  if (!drawing && l) {
+    drawing = true;
+    requestAnimationFrame(on);
+  }
+}
