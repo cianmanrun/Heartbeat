@@ -8,7 +8,7 @@ const {submit,readReceipts,officialBuyCapLamports,officialSellCapLamports}=requi
 const memo=new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 const buyCap=BigInt(officialBuyCapLamports), sellCap=BigInt(officialSellCapLamports);
 const burnDivisor=2n; // Half of each new purchase, rounded down in base units.
-const burnCap=30000000n, keep=20000000n, referenceCash=120000000n, floor=5000000n;
+const burnCap=30000000n, keep=20000000n, floor=5000000n;
 const min=(...a)=>a.reduce((v,n)=>n<v?n:v);
 const big=v=>BigInt(v.toString());
 const bn=v=>new BN(v.toString());
@@ -50,8 +50,7 @@ function choose(m,cash,earmarked,signal){
   const {inventory,base,effective,depth}=m;
   const value=inventory*effective/base;
   const spendable=cash>keep?cash-keep:0n;
-  const available=min(referenceCash,spendable);
-  const total=available+value;
+  const total=spendable+value;
   if(!total)return null;
   if(earmarked>0n&&inventory>=earmarked&&earmarked*effective/base>=100000n) {
     const rawAmount=min(earmarked,burnCap*base/effective);
@@ -63,24 +62,13 @@ function choose(m,cash,earmarked,signal){
   const above=!signal.drained && value*100n>total*inventoryTarget;
   const isReturn=above && value*100n>total*75n;
   if(!below&&!above)return null;
-  // Solve for the target inventory value after the swap at the observed price.
-  // The reference cash can stay capped even as the actual wallet balance changes.
   const targetPercent=isReturn?50n:inventoryTarget;
-  let gap;
-  if(below){
-    // Only half of a gross purchase survives the burn. Solve both possible
-    // cash regimes and take the first point at which retained inventory reaches target.
-    const retained=burnDivisor-1n, complement=100n-targetPercent;
-    const fixedCashGap=(referenceCash*targetPercent-value*complement)*burnDivisor/(complement*retained);
-    const walletCashGap=(spendable*targetPercent-value*complement)*burnDivisor/(targetPercent*burnDivisor+complement*retained);
-    gap=min(fixedCashGap,walletCashGap,spendable);
-  }else{
-    // Round retained inventory up so rounding cannot create a saleable excess.
-    const ceil=(n,d)=>(n+d-1n)/d;
-    const targetValue=min(ceil(referenceCash*targetPercent,100n-targetPercent),
-      ceil((value+spendable)*targetPercent,100n));
-    gap=value-targetValue;
-  }
+  const deficit=total*targetPercent-value*100n;
+  // A buy spends its full quote and retains only the unburned tokens. A sale
+  // shifts value from tokens into SOL. Round the resulting notional down.
+  const gap=below
+    ? min(spendable,deficit*burnDivisor/(100n*(burnDivisor-1n)+targetPercent))
+    : -deficit/100n;
   const size=min(gap,signal.displacement/10n,below?buyCap:sellCap,depth/400n);
   if(size<floor)return null;
   if(below)return {action:inventory>0n&&value*100n<total*15n?"support":"buy",amount:size};
