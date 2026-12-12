@@ -26,14 +26,12 @@ var c = (e) => document.getElementById(e),
     labelFont: '500 12px "Geist Mono", ui-monospace, monospace',
     axisFont: '11px "Geist Mono", ui-monospace, monospace',
   },
-  sn = [
-    "",
-    '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="2.2"/></svg>',
-    '<svg viewBox="0 0 10 10"><path d="M5 .6 9.4 6.4H.6z"/><rect x=".6" y="8" width="8.8" height="1.5"/></svg>',
-    '<svg viewBox="0 0 10 10"><path d="M5 8.8 9.4 1.4H.6z"/></svg>',
-    '<svg viewBox="0 0 10 10"><path d="M5 1.2 9.4 8.6H.6z"/></svg>',
-    '<svg viewBox="0 0 10 10"><path d="M5 .6 9.4 5 5 9.4.6 5z" style="fill:var(--burn)"/></svg>',
+  eventPaths = [
+    "", "M1 7h3V4h3V1h2", "M1.5 8.5h7M5 6.5v-5m-2 2 2-2 2 2",
+    "M8.5 2v3H2m2.5-2.5L2 5l2.5 2.5", "M5 8.5v-7m-3 3 3-3 3 3",
+    "M5.5 1c.5 2-1.7 2.7-.8 4.3.8-.2 1.3-1 1.5-1.7 1 .9 1.8 2 1.6 3.2-.2 1.4-1.3 2.3-2.8 2.3S2.3 8 2.3 6.5C2.3 4.7 4 3.7 5.5 1Z",
   ],
+  sn = eventPaths.map((path, type) => path && eventIcon(path, type)),
   p = 32768,
   l = 0,
   H = 0,
@@ -177,6 +175,12 @@ function Mt(e, t) {
   }
 }
 function Kt() {
+  markerSignature = "";
+  if (!f) {
+    hideMarker();
+    lane.replaceChildren();
+    markerRecords.clear();
+  }
   ((ie = f * te < xt()),
     (_ = te),
     (u = x = NaN),
@@ -346,37 +350,118 @@ var ot = (e) => heartbeat ? dollarCap(e) : (Ye === "USD" ? "$" : "") + Number(e.
     return t >= 0 && t < f ? t : -1;
   },
   dt = (e) => k[e] & 1 && V[e] !== 5 && re[e] * Y[e] >= 0.001;
-function He(e, t, n, o) {
-  (i.beginPath(),
-    e === 4
-      ? (i.moveTo(t, n - o * 0.5),
-        i.lineTo(t + o * 0.56, n + o * 0.46),
-        i.lineTo(t - o * 0.56, n + o * 0.46),
-        i.closePath())
-      : e === 2
-        ? (i.moveTo(t, n - o * 0.5),
-          i.lineTo(t + o * 0.56, n + o * 0.18),
-          i.lineTo(t - o * 0.56, n + o * 0.18),
-          i.closePath(),
-          i.rect(t - o * 0.56, n + o * 0.36, o * 1.12, Math.max(1.5, o * 0.17)))
-        : e === 3
-          ? (i.moveTo(t, n + o * 0.5),
-            i.lineTo(t + o * 0.56, n - o * 0.46),
-            i.lineTo(t - o * 0.56, n - o * 0.46),
-            i.closePath())
-          : e === 5
-            ? (i.moveTo(t, n - o * 0.52),
-              i.lineTo(t + o * 0.52, n),
-              i.lineTo(t, n + o * 0.52),
-              i.lineTo(t - o * 0.52, n),
-              i.closePath())
-            : i.arc(t, n, Math.max(1.3, o * 0.24), 0, 6.2832),
-    (i.lineJoin = "round"),
-    (i.lineWidth = o < 6.5 ? 1.6 : 2.6),
-    (i.strokeStyle = A.bg),
-    i.stroke(),
-    (i.fillStyle = e === 5 ? A.burn : A.hb),
-    i.fill());
+function eventIcon(path, type) {
+  return `<svg aria-hidden="true" viewBox="0 0 10 10" class="event-icon event-${type}"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+const sellIcon = eventIcon("M5 1.5v7m-3-3 3 3 3-3", 3);
+c("buyLegend").insertAdjacentHTML("afterbegin", sn[4]);
+c("sellLegend").insertAdjacentHTML("afterbegin", sellIcon);
+const eventLabels = ["", "Step", "Support", "Return", "Buy", "Burn"];
+const lane = c("chartEvents");
+const detail = c("eventDetail");
+const markerRecords = new Map();
+let markerSignature = "";
+let activeMarker = null;
+
+function showMarker(button) {
+  activeMarker = button;
+  detail.textContent = button.getAttribute("aria-label");
+  detail.hidden = false;
+  const center = button.offsetLeft + button.offsetWidth / 2;
+  detail.style.left = Math.max(4, Math.min(ne - detail.offsetWidth - 4, center - detail.offsetWidth / 2)) + "px";
+}
+function hideMarker() {
+  activeMarker = null;
+  detail.hidden = true;
+}
+lane.addEventListener("pointerover", event => {
+  const button = event.target.closest("button");
+  if (button) showMarker(button);
+});
+lane.addEventListener("pointerleave", () => {
+  if (!lane.contains(document.activeElement)) hideMarker();
+});
+lane.addEventListener("focusin", event => showMarker(event.target));
+lane.addEventListener("focusout", hideMarker);
+lane.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (button) showMarker(button);
+});
+document.addEventListener("pointerdown", event => {
+  if (!lane.contains(event.target)) hideMarker();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") hideMarker();
+});
+
+function renderEvents(first, last, xAt, volumeHeight) {
+  const bottom = Math.round(volumeHeight + 24);
+  lane.style.bottom = bottom + "px";
+  detail.style.bottom = (bottom + 27) + "px";
+  const groupSize = Math.max(1, Math.ceil(52 / u));
+  const signature = [first,last,Math.round(xAt(first)),Math.round(u * 1000),E,H,l,ne].join("/");
+  if (signature === markerSignature) return;
+  markerSignature = signature;
+  const visible = new Set();
+  for (let start = first; start <= last;) {
+    const group = Math.floor(start / groupSize);
+    const end = Math.min(last, (group + 1) * groupSize - 1);
+    const counts = [0,0,0,0,0,0];
+    let firstTime = 0, lastTime = 0, left = 0, right = 0;
+    for (let bucket = start; bucket <= end; bucket++) {
+      const px = xAt(bucket);
+      if (px < 0 || px > ne - Xt) continue;
+      for (let row = qe[bucket]; row < Se[bucket]; row++) {
+        if (heartbeat && !(k[row] & 1)) continue;
+        const type = heartbeat ? V[row] : (k[row] & 2 ? 3 : 4);
+        if (type < 1 || type > 5) continue;
+        if (!firstTime) { firstTime = D[row]; left = px; }
+        lastTime = D[row];
+        right = px;
+        counts[type]++;
+        if (dt(row) && !(k[row] & 2)) counts[5]++;
+      }
+    }
+    start = end + 1;
+    if (!firstTime) continue;
+    const key = [E, groupSize, group].join("/");
+    visible.add(key);
+    let button = markerRecords.get(key);
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      lane.append(button);
+      markerRecords.set(key, button);
+    }
+    const types = [4,2,1,3,5].filter(type => counts[type]);
+    const count = types.reduce((sum,type) => sum + counts[type], 0);
+    const primary = counts[5] ? 5 : types.reduce((a,b) => counts[a] >= counts[b] ? a : b);
+    const icon = !heartbeat && primary === 3 ? sellIcon : sn[primary];
+    const badge = count > 99 ? "99+" : String(count);
+    const content = icon + (count > 1 ? "<span>" + badge + "</span>" : "");
+    if (button.dataset.badge !== primary + "/" + badge) {
+      button.innerHTML = content;
+      button.dataset.badge = primary + "/" + badge;
+    }
+    const names = types.map(type => (!heartbeat && type === 3 ? "Sell" : eventLabels[type]) + " " + counts[type]);
+    const time = jt(firstTime / 1000), until = jt(lastTime / 1000);
+    button.setAttribute("aria-label", (time === until ? time : time + " \u2013 " + until) + " \u00b7 " + names.join(" \u00b7 "));
+    // Center each badge in its own occupied span; cap its width at the available span.
+    const groupLeft = xAt(group * groupSize) - u / 2;
+    const groupRight = groupLeft + u * groupSize;
+    const width = Math.min(count > 1 ? 43 : 24, groupRight - groupLeft - 2);
+    const position = Math.min(groupRight - width - 1, Math.max(groupLeft + 1, (left + right - width) / 2));
+    button.style.width = width + "px";
+    button.style.left = Math.round(position) + "px";
+  }
+  for (const [key, button] of markerRecords) {
+    if (!visible.has(key)) {
+      if (activeMarker === button) hideMarker();
+      button.remove();
+      markerRecords.delete(key);
+    }
+  }
+  if (activeMarker) showMarker(activeMarker);
 }
 function drawPriceArea(first, last, xAt, yAt, baseline) {
   if (first > last) return;
@@ -483,7 +568,6 @@ function Ln(e, t) {
     be = (s) => ae + T + ((de - s) / (de - ke)) * It,
     le = Math.max(1, Math.round(u * 0.72)),
     Ct = j - 24,
-    q = Math.max(4.5, Math.min(10.5, u * 0.8)),
     ve = -1,
     at = !!m && m.moved;
   if (L >= 0) {
@@ -510,35 +594,7 @@ function Ln(e, t) {
     }
   const pointY = index => be(index === f - 1 ? G : K[index]);
   drawPriceArea(d, a, r, pointY, ae + Ue);
-  for (let s = a; s >= d; s--) {
-    if (!me[s] && !Ae[s]) continue;
-    let b = Math.round(r(s) - le / 2) + (le >> 1) + 0.5,
-      g = 0,
-      h = 0,
-      ce = 0,
-      v = pointY(s) + 6 + q / 2,
-      fe = pointY(s) - 6 - q / 2,
-      J = q + 3;
-    for (let ue = qe[s]; ue < Se[s]; ue++) {
-      if (heartbeat && !(k[ue] & 1)) continue;
-      let ge = k[ue] & 2,
-        Ie = V[ue],
-        Q = ge ? (Ie === 3 ? 3 : 1) : Ie === 5 ? 5 : Ie === 2 ? 2 : 4,
-        We = !ge && dt(ue);
-      if (E > 1) {
-        (ce & (1 << Q) ||
-          ((ce |= 1 << Q),
-          ge ? He(Q, b, fe - h++ * J, q) : He(Q, b, v + g++ * J, q)),
-          We && !(ce & 32) && ((ce |= 32), He(5, b, v + g++ * J, q)));
-        continue;
-      }
-      ge
-        ? (h < 5 && He(Q, b, fe - h * J, q), h++)
-        : (g < 5 && He(Q, b, v + g * J, q),
-          g++,
-          We && g < 5 && (He(5, b, v + g * J, q), g++));
-    }
-  }
+  renderEvents(d, a, r, B);
   ((i.font = A.labelFont),
     (i.textBaseline = "middle"),
     a === f - 1 &&
@@ -641,7 +697,7 @@ function nt(e, t, n) {
     (e.ms.textContent = "." + String(B.getMilliseconds()).padStart(3, "0")),
     e.rs !== d &&
       ((e.rs = d),
-      (e.ic.innerHTML = sn[d]),
+      (e.ic.innerHTML = !heartbeat && d === 3 ? sellIcon : sn[d]),
       (e.wl.textContent = heartbeat ? eventNames[d] : a ? "Sell" : "Buy"),
       (e.r.className = d ? "r hb" : "r")),
     (e.a.innerHTML =
