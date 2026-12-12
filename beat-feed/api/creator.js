@@ -6,7 +6,7 @@ const { prepare, verifyLock, verifyMarket, ruleAddresses } = require("../lib/lau
 const env = process.env;
 const identity = require("../authority.json");
 const chain = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
-const allowedOrigin = "https://cianmanrun.github.io";
+const allowedOrigins = new Set(["https://cianmanrun.github.io", "https://hertzline.xyz"]);
 const missing = () => ["HERTZ_MINT_SEED",
   "KV_REST_API_URL", "KV_REST_API_TOKEN", "SOLANA_RPC_URL", "HERTZ_LOOKUP_TABLE"]
   .some(key => !env[key]) || env.HERTZ_LAUNCH_ENABLED !== "true";
@@ -142,7 +142,8 @@ async function build(req, rpc) {
     uri,liquidity,burn,firstBuy:details.firstBuy});
 }
 module.exports = async function handler(req,res) {
-  res.setHeader("Access-Control-Allow-Origin",allowedOrigin);
+  const origin = req.headers.origin;
+  if (allowedOrigins.has(origin)) res.setHeader("Access-Control-Allow-Origin",origin);
   res.setHeader("Vary","Origin");
   res.setHeader("Cache-Control","no-store");
   res.setHeader("Access-Control-Allow-Methods","GET,POST,OPTIONS");
@@ -189,7 +190,7 @@ module.exports = async function handler(req,res) {
       const {officialMint}=await require("../lib/official.cjs").read(redis);
       return res.json({open:!missing(),buybackReserve:identity.buybackReserve,buybackMint:officialMint,buybackState:officialMint?"awaiting_verified_market":"reserve_only"});
     }
-    if (req.headers.origin && req.headers.origin!==allowedOrigin) fail("Invalid origin.",403);
+    if (origin && !allowedOrigins.has(origin)) fail("Invalid origin.",403);
     if (action==="wallet" && req.method==="POST") {
       await rate("wallet:"+String(req.headers["x-vercel-forwarded-for"] || req.socket.remoteAddress),20);
       const id=requestId(req.body?.id);
