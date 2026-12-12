@@ -139,7 +139,7 @@
   .steps li.beat::before { content: none; }
   
   .steps .hm { width: 22px; height: 22px; display: grid; place-items: center; background: #0c0d0e; z-index: 1; }
-  .steps .hm svg { width: 20px; height: 20px; display: block; overflow: visible; fill: var(--heart); }
+  .steps .hm svg { width: 16px; height: 8px; display: block; overflow: visible; fill: var(--heart); }
   .steps .hm rect { transform-box: fill-box; transform-origin: center; animation: veil-beat 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) infinite; animation-delay: calc(var(--k) * 28ms); }
   .steps li > span { padding-top: 1px; }
   @media (prefers-reduced-motion: reduce) { .steps .hm rect { animation: none; } }

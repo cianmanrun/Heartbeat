@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Create | Hertzline</title><meta name="description" content="Prepare your token details and first buy with Hertzline before launching on pump.fun.">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
+<link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/use.css?v=compactmark"><link rel="stylesheet" href="/assets/shared.css?v=compactmark">
+<script defer src="/assets/navigation.js"></script>
+</head><body>
+<!--header-->
+<main class="use"><div class="hero"><h1>Two ways to use Hertzline</h1><p class="sub">Build market depth with creator fees from a SOL-paired token.</p></div><div class="ways"><section class="way"><div class="wh"><span class="n" aria-hidden="true">1</span><h2>Launch through Hertzline</h2><p class="lead">Connect a Solana wallet to launch through pump.fun.</p></div><form id="lf">
+      <div class="fa">
+      <label class="pic" id="pic">
+        <span class="box" id="picBox"></span>
+        <span><b id="picName">Image</b><span class="k">png, jpg, gif or webp, up to 4 MB. Choose, drop or paste.</span></span>
+        <input id="fImg" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+      </label>
+      <div class="row">
+        <label class="f"><span class="k">Ticker</span><input id="fSym" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="TICKER" required></label>
+        <label class="f"><span class="k">Name</span><input id="fName" maxlength="24" autocomplete="off" placeholder="Coin name" required></label>
+      </div>
+      <label class="f"><span class="k">Description<i>optional</i></span><textarea id="fDesc" maxlength="500" rows="2"></textarea></label>
+      <div class="row row3">
+        <label class="f"><span class="k">X<i>optional</i></span><input id="fX" maxlength="200" inputmode="url" autocomplete="off" placeholder="https://x.com/…"></label>
+        <label class="f"><span class="k">Website<i>optional</i></span><input id="fWeb" maxlength="200" inputmode="url" autocomplete="off" placeholder="https://…"></label>
+        <label class="f"><span class="k">Telegram<i>optional</i></span><input id="fTg" maxlength="200" inputmode="url" autocomplete="off" placeholder="https://t.me/…"></label>
+      </div>
+
+      <div class="f"><span class="k">Pair</span><span class="pick"><b>SOL</b><span>Solana</span></span></div>
+      <div class="f" id="buyF">
+        <span class="k">First buy</span>
+        <div class="chips" id="buys" role="group" aria-label="First buy">
+          <button type="button" data-buy="0" aria-pressed="true">none</button><button type="button" data-buy="0.1" aria-pressed="false">0.1 SOL</button><button type="button" data-buy="0.5" aria-pressed="false">0.5 SOL</button><button type="button" data-buy="1" aria-pressed="false">1 SOL</button>
+          <input id="fBuy" inputmode="decimal" autocomplete="off" placeholder="custom" aria-label="Custom first buy in SOL">
+        </div>
+      </div>
+
+      </div>
+      <div class="fb">
+      <div class="pv">
+        <div class="pvh"><span class="pvi" id="pvImg"><img src="/assets/hertzline.png" width="24" height="24" alt=""></span><span class="pvt"><b id="pvName"></b><span id="pvSym"></span></span><span class="pvp" id="sPair"></span></div>
+        <div class="split" aria-hidden="true"><i style="flex-grow:4"></i><i></i></div>
+        <div class="splitk"><span>80% project liquidity</span><span>20% buyback reserve</span></div>
+        <dl class="sum"><dt>First buy</dt><dd id="sBuy"></dd></dl>
+      </div>
+      <p class="note" id="launchNote">Your launch transaction permanently locks the 80/20 creator-fee split. Once the coin graduates to its SOL pool on PumpSwap, accumulated fees can fund liquidity. The project’s dedicated wallet holds the LP tokens.</p>
+      <div class="act"><button class="btn" type="button" id="connectWallet">Connect wallet</button><span class="who" id="walletAccount" hidden></span><button class="txt" id="changeWallet" type="button" hidden>Change wallet</button></div>
+      <div class="list" id="walletList" aria-label="Solana wallets" hidden></div>
+      <p class="st" id="st" role="status" aria-live="polite"></p>
+      </div>
+    </form></section><section class="way"><div class="wh"><span class="n" aria-hidden="true">2</span><h2>Launch yourself</h2><p class="lead">Start with your own pump.fun coin.</p></div>
+    <ol class="steps">
+      <li><span>Launch your SOL-paired coin on pump.fun.</span></li>
+      <li><span>Get a dedicated Hertzline wallet for this project.</span></li>
+      <li><span>Lock 100% of creator fees to the dedicated wallet. Enter the mint below so Hertzline can verify the lock and settle the 80/20 split.</span></li>
+      <li class="beat"><i class="hm" aria-hidden="true"><svg width="16" height="8" viewBox="0 0 794 401" focusable="false"><!--waveform--></svg></i><span>Hertzline checks the fee lock before activating the project.</span></li>
+    </ol>
+    <p class="note">Of the fees received, 80% funds the project's liquidity budget and 20% goes to the <a href="https://solscan.io/account/9hxSBy8RW7xMZXuaqdaEGp7tu1pprE9SEPm6GfLCM76S" target="_blank" rel="noopener noreferrer">SOL buyback reserve</a>. Buybacks and burns can begin after the official HERTZ mint and market are verified.</p>
+    <p class="note" id="reserveState">Buyback reserve balance pending. No verified HERTZ burns.</p>
+    <p class="note" id="executionState" role="status">Checking the last mainnet scan…</p>
+    <div class="act"><button id="getProjectWallet" type="button" class="btn">Get a wallet</button></div>
+    <p class="st" id="directStatus" role="status"></p><div id="projectWallets"></div>
+    </section></div><div class="foot"><a href="https://x.com/hertzlinechart" target="_blank" rel="noopener noreferrer">X</a><a class="pw" href="/docs/">Hertzline <b>Docs</b></a></div></main>
+<script defer src="/assets/setup.js?v=wallet2"></script>
+<script type="module" src="/assets/creator-wallet.js?v=compactmark"></script>
+</body></html>

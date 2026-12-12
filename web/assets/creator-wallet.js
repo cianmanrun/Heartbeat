@@ -193,7 +193,7 @@ function renderProjects() {
     section.className="proj";
     const label=document.createElement("div");
     label.className="k";label.textContent="Project " + (index+1) + " fee wallet";
-    const mark=document.createElement("img");mark.className="wallet-mark";mark.alt="";mark.src=new URL("./wallet-mark.svg",import.meta.url);label.prepend(mark);
+    const mark=document.createElement("img");mark.width=16;mark.height=8;mark.className="wallet-mark";mark.alt="";mark.src=new URL("./wallet-mark.svg",import.meta.url);label.prepend(mark);
     const copy=document.createElement("button");
     copy.type="button";copy.className="addr";copy.textContent=address;copy.title="Copy address";
     copy.onclick=async()=>{try{await navigator.clipboard.writeText(address);byId("directStatus").textContent="Address copied.";}catch{byId("directStatus").textContent="Copy the address shown below.";}};
