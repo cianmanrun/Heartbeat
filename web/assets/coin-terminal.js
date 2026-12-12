@@ -59,7 +59,7 @@ function feed(){
     const a=document.createElement("a");a.className="r";a.href="https://solscan.io/tx/"+t.signature;a.target="_blank";a.rel="noopener noreferrer";
     for(const [name,label] of [["t",clock(t.time)],["w",t.wallet.slice(0,4)+"…"+t.wallet.slice(-4)],["a",fmt(t.sol,5)+" SOL"],[t.buy?"buy":"sell",t.buy?"Buy":"Sell"]]){
       const span=document.createElement("span");span.className=name;span.textContent=label;
-      if(name==="w"&&t.operator){const img=document.createElement("img");img.width=16;img.height=8;img.className="wallet-mark";img.src=new URL("./wallet-mark.svg",import.meta.url);img.alt="Hertzline";span.prepend(img);}
+      if(name==="w"&&t.operator){const img=document.createElement("img");img.width=16;img.height=8;img.className="wallet-mark";img.src=new URL("./wallet-mark.svg?v=pulse1",import.meta.url);img.alt="Hertzline";span.prepend(img);}
       a.append(span);
     }
     root.append(a);

@@ -33,7 +33,7 @@
   
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 48px 60px; }
   .tile { display: grid; gap: 10px; min-width: 0; }
-  .tile .th { display: flex; align-items: baseline; gap: 9px; white-space: nowrap; min-width: 0; }
+  .tile .th { display: flex; align-items: center; gap: 9px; white-space: nowrap; min-width: 0; }
   .tile .tm { width: 15px; height: 15px; flex: none; align-self: center; }
   .tile .tm svg { width: 15px; height: 15px; display: block; overflow: visible; fill: var(--heart); }
   .tile .tm rect { transform-box: fill-box; transform-origin: center; }

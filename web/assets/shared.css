@@ -100,4 +100,4 @@ body[data-preview] #cv { top:90px; height:calc(100% - 90px); }
   .dashboard[data-preview] .main { grid-template-rows:minmax(400px,1fr) 168px; }
 }
 .wallet-mark {width:16px;height:8px;max-width:16px;max-height:8px;object-fit:contain;align-self:center;flex:none;vertical-align:middle;}
-.proj .wallet-mark {margin-right:7px;}
+.proj .k:has(.wallet-mark) {display:flex;align-items:center;gap:7px;}

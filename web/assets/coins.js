@@ -52,7 +52,7 @@ function card(row) {
   const a=el("a","tile");
   a.href="../c/?mint="+encodeURIComponent(row.mint);
   const top=el("div","th"), mark=el("img","wallet-mark");
-  mark.width=16;mark.height=8;mark.alt="";mark.src=new URL("./wallet-mark.svg",import.meta.url);top.append(mark);
+  mark.width=16;mark.height=8;mark.alt="";mark.src=new URL("./wallet-mark.svg?v=pulse1",import.meta.url);top.append(mark);
   top.append(el("b","",row.name),el("i","","$"+row.symbol),el("span","cap",Number.isFinite(row.cap)?fmt.format(row.cap)+" SOL":"—"));
   const plot=area(row), info=el("div","tx");
   const capLabel=el("span","cap-label","Implied cap");
