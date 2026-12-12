@@ -22,11 +22,11 @@ export function start(mint){
   function renderStats(){
     if(!coin||!metrics)return;
     const supply=Number(coin.supply)/10**coin.decimals,initial=Number(coin.initialSupply)/10**coin.decimals;
-    const fees=metrics.fees==null?null:Number(metrics.fees)/1e9,volume=metrics.volume==null?null:Number(metrics.volume)/1e9;
+    const fees=metrics.feesScope!=="lifetime"||metrics.fees==null?null:Number(metrics.fees)/1e9,volume=metrics.volume==null?null:Number(metrics.volume)/1e9;
     const dollars=n=>n!=null&&usd?"$"+(usd*n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"";
     value("fee",fees,5);value("vol",volume,3);value("burn",initial>0?(initial-supply)/initial*100:null,4);value("sup",supply/1e6,3);
-    el("feeS").textContent=metrics.feesScope==="lifetime"?dollars(fees):fees!=null?"Unswept \u00b7 "+(dollars(fees)||"SOL"):"Indexing history";
-    el("feeS").title=metrics.feesScope==="lifetime"?"Fees earned since launch":"Current unswept fees on the curve and canonical pool. Lifetime history is being verified.";
+    el("feeS").textContent=fees==null?"Verifying lifetime fees":dollars(fees);
+    el("feeS").title=metrics.feesScope==="lifetime"?"Fees earned since launch":"Verifying creator fees earned by this mint since launch.";
     el("volS").textContent=volume==null?"Verifying MM trades":dollars(volume);
     el("volS").title="Finalized swap volume executed by the Hertzline operator for this mint.";
     el("burnS").textContent=Math.floor(initial-supply).toLocaleString("en-US")+" "+coin.symbol;el("supS").textContent=coin.symbol;

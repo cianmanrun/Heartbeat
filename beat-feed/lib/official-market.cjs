@@ -1,5 +1,5 @@
 const {PublicKey,Connection}=require("@solana/web3.js");
-const {bondingCurvePda}=require("@pump-fun/pump-sdk");
+const {bondingCurvePda,feeSharingConfigPda}=require("@pump-fun/pump-sdk");
 const {canonicalPumpPoolPda}=require("@pump-fun/pump-swap-sdk");
 const {parseTrades}=require("./terminal.cjs");
 const {authority}=require("../authority.json");
@@ -79,6 +79,41 @@ async function history(rpc,redis,mint,kind){
     return JSON.parse(await redis("EVAL",lua,1,key,old||"",JSON.stringify(next)));
   }catch{return state;}
 }
+// Pump returns whole-coin totals and shareholder totals side by side.
+async function indexedFees(redis,mint){
+  const id=mint.toString(),pda=feeSharingConfigPda(mint).toString();
+  const key="hz:mint-earned:v1:"+id;
+  const previous=JSON.parse(await redis("GET",key)||"null");
+  if(previous&&Date.now()-previous.checked<12000)return previous.raw;
+  async function get(path){
+    const r=await fetch("https://frontend-api-v3.pump.fun/fees/"+path,{signal:AbortSignal.timeout(3500)});
+    if(!r.ok)throw Error("Fee index unavailable");return r.json();
+  }
+  try{
+    let owner=previous?.owner,cursor=previous?.cursor||"";
+    if(!owner){
+      const data=await get("coin/"+chain+"/"+id);
+      if(data.coin?.address!==id||data.coin?.chainId!==chain||data.sharing?.configAddress!==pda)return null;
+      owner=data.sharing.shareholders?.find(s=>address(s.address))?.address;if(!owner)return null;
+    }
+    for(let page=0;page<12;page++){
+      const list=await get("shareholder/"+owner+(cursor?"?cursor="+encodeURIComponent(cursor):""));
+      const row=list.coins?.find(r=>r.coin?.address===id&&r.coin.chainId===chain&&r.configAddress===pda);
+      if(row){
+        const sol=row.totalEarned?.find(x=>x.quote?.chainId===chain&&x.quote.address===native);
+        if(sol?.amount?.decimals!==9||!/^\d+$/.test(sol.amount.raw))throw Error("No SOL fee total");
+        const entry={raw:sol.amount.raw,checked:Date.now(),owner,cursor};
+        await redis("SET",key,JSON.stringify(entry),"EX",86400);
+        return entry.raw;
+      }
+      const next=list.nextCursor;
+      if(!next||cursor===next)break;
+      cursor=next;
+    }
+    if(previous)await redis("DEL",key);
+    return null;
+  }catch{return previous?.raw??null;}
+}
 module.exports=async function market(req,res,redis){
   const id=req.query.mint;
   if(!address(id)||(await require("./official.cjs").read(redis)).officialMint!==id)return res.status(404).json({error:"Mint is not selected"});
@@ -90,13 +125,17 @@ module.exports=async function market(req,res,redis){
     const c=stored&&JSON.parse(stored);
     return res.json({...data,coin:c?{mint:id,symbol:c.symbol,supply:c.supply,decimals:c.decimals}:null});
   }
-  const [,a,b,mm,status]=await Promise.all([
-    require("./coins.cjs").observe(rpc,redis,mint,true),history(rpc,redis,mint,"curve"),history(rpc,redis,mint,"pool"),history(rpc,redis,mint,"mm"),
+  const [,indexed,mm,status]=await Promise.all([
+    require("./coins.cjs").observe(rpc,redis,mint,true),indexedFees(redis,mint),history(rpc,redis,mint,"mm"),
     redis("GET","hz:executor:latest")]);
   const coin=JSON.parse(await redis("GET","hz:official:market:"+id)||"null");if(!coin)return res.status(503).json({error:"Waiting for market"});
-  const complete=a.complete&&b.complete;
+  let fees=indexed;
+  if(fees===null){
+    const [a,b]=await Promise.all(["curve","pool"].map(kind=>history(rpc,redis,mint,kind)));
+    if(a.complete&&b.complete)fees=String(BigInt(a.sum)+BigInt(b.sum));
+  }
   const job=JSON.parse(status||"null");
-  return res.json({mint:id,coin,fees:complete?String(BigInt(a.sum)+BigInt(b.sum)):coin.marketFees??null,
-    feesScope:complete?"lifetime":"unswept",volume:mm.complete?mm.sum:null,actions:mm.actions,
+  return res.json({mint:id,coin,fees,
+    feesScope:fees!==null?"lifetime":"indexing",volume:mm.complete?mm.sum:null,actions:mm.actions,
     mmState:job?.officialMint===id&&Date.now()-job.checkedAt<900000?job.officialState:null});
 };
