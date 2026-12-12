@@ -18,7 +18,6 @@ set("fhT","$BEAT trades");
 set("reserveView","Chart preview");
 el("reserveView").onclick = () => { location.search = "?view=chart-preview"; };
 el("cv").setAttribute("aria-label","Heartbeat $BEAT market cap in USD");
-el("beatSource").hidden = false;
 el("chartMessage").firstElementChild.textContent = "Loading $BEAT trades";
 document.body.classList.add("beat-feed");
 

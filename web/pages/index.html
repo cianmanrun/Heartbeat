@@ -6,9 +6,9 @@
 <link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
 <link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/index.css?v=terminal2"><link rel="stylesheet" href="/assets/shared.css?v=beat1">
+<link rel="stylesheet" href="/assets/index.css?v=terminal2"><link rel="stylesheet" href="/assets/shared.css?v=beat2">
 <script defer src="/assets/navigation.js"></script>
-<script type="module" src="/assets/terminal.js?v=beat1"></script>
+<script type="module" src="/assets/terminal.js?v=beat2"></script>
 </head><body class="dashboard" data-mint="{{officialMint}}">
 <!--header-->
 <section class="stats" aria-label="Live totals">
@@ -23,7 +23,6 @@
 <div class="main">
   <section class="chart">
     <div class="preview-bar" id="previewBar" hidden><strong>Historical preview &middot; BEAT/SOL</strong><button id="replay" type="button" disabled>Replay trades</button><a href="/">Exit preview</a></div>
-    <a id="beatSource" class="beat-source" href="https://hrtbt.fun/" target="_blank" rel="noopener" hidden>$BEAT <span>Heartbeat &middot; Market cap (USD)</span></a>
     <div class="tf" id="tf" role="group" aria-label="Candle size"><button type="button" data-tf="1" aria-pressed="true">1s</button><button type="button" data-tf="5">5s</button><button type="button" data-tf="15">15s</button><button type="button" data-tf="30">30s</button><button type="button" data-tf="60">1m</button><button type="button" data-tf="180">3m</button><button type="button" data-tf="300">5m</button><button type="button" data-tf="900">15m</button><button type="button" data-tf="3600">1h</button><button type="button" data-tf="all">All</button></div>
     <div id="chartMessage" class="chart-empty"><strong>Awaiting market data</strong><a id="previewLink" href="?view=chart-preview" hidden>Preview chart with recorded trades</a></div>
     <canvas id="cv" aria-label="Live candle chart"></canvas>

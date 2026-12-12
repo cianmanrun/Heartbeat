@@ -49,13 +49,10 @@ body[data-preview] #cv { top:90px; height:calc(100% - 90px); }
   body[data-preview] #cv { top:115px; height:calc(100% - 115px); }
 }
 
-.beat-source { position:absolute; z-index:2; left:var(--pad); top:4px; font:600 15px var(--sans); }
-.beat-source span { font:12px var(--mono); color:var(--muted); margin-left:7px; }
-.beat-feed .tf { top:32px; }
-.beat-feed #cv { top:62px; height:calc(100% - 62px); }
+.beat-feed #cv { top:32px; height:calc(100% - 32px); }
 @media (max-width:680px) {
   .beat-feed .main { grid-template-rows:minmax(340px,1fr) 168px; }
-  .beat-feed #cv { top:92px; height:calc(100% - 92px); }
+  .beat-feed #cv { top:62px; height:calc(100% - 62px); }
 }
 
 @media (min-width:981px) {
