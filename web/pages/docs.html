@@ -1,21 +1,113 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Docs &middot; Hertzline</title><meta name="description" content="How creator fees can fund liquidity in a Solana market, and how to read the results.">
+<title>Docs &middot; Hertzline</title><meta name="description" content="User guide and protocol reference for launching, registering and tracking SOL-paired tokens with Hertzline.">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
 <link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/use.css"><link rel="stylesheet" href="/assets/shared.css">
+<style>
+  .docs-index {display:flex;flex-wrap:wrap;gap:10px 22px;margin:22px 0 0;}
+  .docs-index a,.docs-body a {color:var(--fg);text-decoration:underline;text-decoration-color:var(--hair);text-underline-offset:4px;}
+  .docs-index a:hover,.docs-body a:hover {text-decoration-color:currentColor;}
+  .docs-body {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .docs-body section {scroll-margin-top:18px;line-height:1.55;}
+  .docs-body h2 {margin-bottom:16px;}
+  .docs-body ol {padding-left:1.4em;}
+  .docs-body li {padding-left:.2em;margin:.6em 0;}
+  .docs-body dt {margin-top:14px;font-weight:600;}
+  .docs-body dd {margin:3px 0 0;}
+  .docs-body table {width:100%;border-collapse:collapse;font:inherit;}
+  .docs-body th,.docs-body td {padding:8px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--hair);}
+  .docs-body th:first-child {padding-right:16px;}
+  .docs-body thead {color:var(--muted);}
+  @media(max-width:860px){.docs-body {grid-template-columns:minmax(0,1fr);}}
+</style>
 <script defer src="/assets/navigation.js"></script>
 </head><body>
 <!--header-->
-<main class="use"><div class="hero"><h1>Hertzline docs</h1><p class="sub">How creator fees can fund liquidity in a Solana market, and how to read the results.</p></div><div class="ways"><section class="way"><div class="wh"><span class="n" aria-hidden="true">1</span><h2>From fees to pool depth</h2><p class="lead">Liquidity deposits use the token's graduated, SOL-paired PumpSwap pool.</p></div><ol class="steps"><li><span><strong>Identify the market.</strong> Match the token mint and the canonical pool before attributing any fees or trades.</span></li><li><span><strong>Verify the fee recipient.</strong> Read the creator-fee configuration on Solana. A trading wallet and a fee recipient can be different accounts.</span></li><li><span><strong>Fund the reserve.</strong> Record confirmed fee receipts. Separate the SOL kept for network costs from the assets available for liquidity.</span></li><li><span><strong>Add liquidity.</strong> The executor buys the token and deposits both sides in one transaction. A dedicated project wallet holds the LP tokens. Open a finalized deposit on the Create page to inspect the amounts and accounts.</span></li></ol></section><section class="way"><div class="wh"><span class="n" aria-hidden="true">2</span><h2>Read the market</h2><p class="lead">Before the HERTZ launch, the homepage shows Heartbeat's BEAT market. The chart plots USD market cap, the trade feed shows activity in SOL, and the counters come from Heartbeat.</p></div><ol class="steps"><li><span><strong>Creator fees</strong> show fees earned by the trades in the stated period. On-chain distribution records show what a recipient actually claimed. A dev wallet can forward claimed SOL to the MM.</span></li><li><span><strong>Liquidity added</strong> reports the SOL side of confirmed deposits. Changes in token price alone do not count as deposits.</span></li><li><span><strong>Price impact</strong> estimates how a trade moves the execution price relative to the pool price. Compare buy and sell quotes of equal value against the same pool state.</span></li><li><span><strong>Release status.</strong> Each managed launch allocates 80% of creator fees to the project liquidity wallet and 20% to a separate SOL buyback reserve. The wallet can hold SOL before HERTZ launches. The Create page shows the most recent mainnet scan and confirmed execution receipts.</span></li></ol></section><section class="way"><div class="wh"><span class="n" aria-hidden="true">3</span><h2>Official MM actions</h2><p class="lead">The official wallet manages its own HERTZ inventory. Its share is the SOL value of that inventory divided by inventory value plus available cash.</p></div>
-<ol class="steps">
-<li><span><strong>Buy and Support.</strong> Below 30% inventory, the MM buys toward 45%. With an existing position below 15%, it buys and burns 2% of the purchase together.</span></li>
-<li><span><strong>Step and Return.</strong> Above 60%, the MM sells toward 50%. A sale starting above 75% is labeled Return. Both settle SOL to the MM.</span></li>
-<li><span><strong>Burn.</strong> Regular buys earmark 1% for burning. Once the allocation is worth at least 0.0001 SOL, the MM can burn it. The transaction records the decrease in token supply.</span></li>
-<li><span><strong>Execution limits.</strong> The MM keeps 0.02 SOL for costs. A swap must reach 0.005 SOL and may use up to 0.03 SOL or 0.25% of market depth, whichever is smaller. Slippage is capped at 0.5%. The worker shares a rolling daily budget of 0.12 SOL and 12 transactions across projects and the official market.</span></li>
-</ol></section></div><div class="foot"><a href="/create/">Create</a> <a href="/devnot/">Devnot</a> <a href="/docs/">Docs</a></div></main>
-
+<main class="use">
+  <header class="hero">
+    <h1>Hertzline docs</h1>
+    <p class="sub">Hertzline uses creator fees from SOL-paired pump.fun tokens to fund project liquidity and a shared HERTZ buyback reserve. Choose the launch path that matches your project.</p>
+    <div class="docs-index" role="navigation" aria-label="On this page">
+      <a href="#launch">Launch a token</a><a href="#register">Register a token</a>
+      <a href="#fees">Fees and wallets</a><a href="#actions">Official wallet rules</a>
+      <a href="#markets">Read the market</a><a href="#status">Check a transaction</a>
+    </div>
+  </header>
+  <div class="ways docs-body">
+    <section class="way" id="launch">
+      <h2>Launch a new token</h2>
+      <p>Use a Solana mainnet wallet that can sign messages and transactions. Keep enough SOL for network fees, account creation and any first buy.</p>
+      <ol>
+        <li>Open <strong>Launch through Hertzline</strong> on Create. Add a name, a ticker of 1&ndash;10 letters or digits, and a PNG, JPG, GIF or WebP image up to 4 MB. Description and social links are optional.</li>
+        <li>Choose <strong>none</strong> to launch without buying, or enter a first buy of up to 50 SOL. Check the amount and the permanent 80/20 creator-fee split in the preview.</li>
+        <li>Select <strong>Connect wallet</strong>. Sign the message approving the token details, then review and sign the mainnet creation transaction. This transaction launches the token on pump.fun and locks its fee recipients.</li>
+        <li>Wait for confirmation. Use <strong>View on Hertzline</strong> to open the project or <strong>View coin on pump.fun</strong> to open its market.</li>
+      </ol>
+      <p><a href="/create/#lf">Open the launch form</a></p>
+    </section>
+    <section class="way" id="register">
+      <h2>Register a pump.fun token</h2>
+      <p>Use this path for a SOL-paired token you launch on pump.fun yourself. You need control of its creator-fee settings so you can set the required recipient.</p>
+      <ol>
+        <li>In <strong>Launch yourself</strong>, select <strong>Get a wallet</strong>. Copy the dedicated fee address assigned to this project.</li>
+        <li>On pump.fun, set that address to receive <strong>100% of creator fees</strong>. Check every character before permanently locking the split. Each project needs its own address.</li>
+        <li>Return to the same project on Create, enter the token's mint address and select <strong>Check fee lock</strong>. Hertzline checks the mint, recipient, percentage and permanent lock on-chain.</li>
+      </ol>
+      <p>The 100% setting routes fees to one collection wallet. Hertzline then splits the funds it receives, 80% to project liquidity and 20% to the shared reserve. A fee split already locked to a different recipient is ineligible for this path.</p>
+      <p><a href="/create/#getProjectWallet">Get a project wallet</a></p>
+    </section>
+    <section class="way" id="fees">
+      <h2>Where the fees go</h2>
+      <dl>
+        <dt>Project liquidity &middot; 80%</dt>
+        <dd>Fees can accumulate while a token trades on its bonding curve. A liquidity deposit requires at least 0.02 SOL in the liquidity budget and a graduated, supported SOL-paired PumpSwap pool. The executor buys tokens and deposits both assets in one transaction. The operator-controlled project wallet holds the resulting liquidity-provider (LP) tokens.</dd>
+        <dt>HERTZ buyback reserve &middot; 20%</dt>
+        <dd>The shared reserve collects SOL across projects. Once the official HERTZ mint and its market are verified, an eligible reserve purchase buys and burns HERTZ in the same transaction. A reserve balance shows SOL available for future execution.</dd>
+        <dt>Official market-making wallet</dt>
+        <dd>The MM wallet shown on the homepage manages the official token's trading inventory. Creators registering their own tokens must use the dedicated fee address generated on Create.</dd>
+      </dl>
+      <p><a href="/create/#reserveState">Check the buyback reserve</a></p>
+    </section>
+    <section class="way" id="actions">
+      <h2>Official wallet rules</h2>
+      <p>These rules apply to the official HERTZ market after activation. Inventory share is the SOL value of the wallet's tracked tokens divided by that value plus available trading SOL.</p>
+      <table aria-label="Official wallet actions">
+        <thead><tr><th scope="col">Action</th><th scope="col">When it can execute</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Buy</th><td>Below 30% inventory, buy toward 45%. A regular buy sets aside 1% of the purchased tokens for a later burn.</td></tr>
+          <tr><th scope="row">Support</th><td>With an existing position below 15%, buy toward 45% and burn 2% of that purchase in the same transaction.</td></tr>
+          <tr><th scope="row">Step</th><td>Above 60% and up to 75%, sell toward 50% inventory.</td></tr>
+          <tr><th scope="row">Return</th><td>Above 75%, sell toward 50%. The proceeds of either sale return to the MM wallet.</td></tr>
+          <tr><th scope="row">Burn</th><td>Tokens set aside from buys become eligible for burning once their estimated value reaches 0.0001 SOL.</td></tr>
+        </tbody>
+      </table>
+      <p>The wallet keeps 0.02 SOL for costs. Each swap must reach 0.005 SOL and is capped at the smaller of 0.03 SOL or 0.25% of measured SOL depth, with 0.5% slippage tolerance. The executor shares a rolling 24-hour budget of 0.12 SOL and 12 transactions across projects and the official market. A scan can finish without a trade.</p>
+    </section>
+    <section class="way" id="markets">
+      <h2>Read a project's market</h2>
+      <p>Search Coins by mint address to find the exact token, even when projects share a name or ticker. Select its card to open the area chart and recent trades.</p>
+      <dl>
+        <dt>Implied cap and token supply</dt><dd>The chart values the current supply at the observed market price, in SOL. The on-chain snapshot time tells you when the balance and supply were last observed.</dd>
+        <dt>24h volume and buys / sells</dt><dd>Volume is reported in USD. The two counts show buy and sell transactions in the past 24 hours. A zero is a reported value. A dash means the data source did not supply a value.</dd>
+        <dt>Project wallet and venue</dt><dd>Project wallet shows SOL held at the displayed project address. Venue identifies the bonding curve, migration or PumpSwap stage. To verify an actual liquidity deposit, open its execution receipt.</dd>
+      </dl>
+      <p><a href="/coins/">Find a project in Coins</a></p>
+    </section>
+    <section class="way" id="status">
+      <h2>Check a transaction</h2>
+      <dl>
+        <dt>My launch is pending</dt><dd>Keep the same browser, wallet, token details and image. Retry with those details so Create can check the original mint. If your wallet shows a submitted transaction, inspect its signature before starting another launch.</dd>
+        <dt>My fee lock is waiting</dt><dd>Compare the mint and assigned project address with the on-chain fee settings. For self-launches, verify the recipient has 100% and the split is locked, then select <strong>Check fee lock</strong> again.</dd>
+        <dt>Fees arrived but no liquidity was added</dt><dd>Check the market stage, liquidity budget and latest mainnet scan on Create. A project can be waiting for graduation, fees, network funding or confirmation. A delayed scan shows the time of the last recorded check.</dd>
+        <dt>How do I verify execution?</dt><dd>On Create, open a finalized receipt. For a deposit, match the mint and pool and check the LP tokens credited to the project wallet. For a burn, inspect the burn instruction and its token amount.</dd>
+      </dl>
+      <p><a href="/create/#executionState">View the latest scan and receipts</a></p>
+    </section>
+  </div>
+  <div class="foot"><a href="/create/">Create</a> <a href="/coins/">Coins</a> <a href="/devnot/">Devnot</a></div>
+</main>
 </body></html>
