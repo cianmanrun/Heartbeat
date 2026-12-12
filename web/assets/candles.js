@@ -4,6 +4,14 @@ function Ht(e, t) {
 }
 let heartbeat = false;
 let officialMarket = false;
+const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+let revealFrom = 0, revealAt = -Infinity;
+function revealedIndex(now){
+  const end=f-1;
+  if (!officialMarket || E!==1 || motionPreference.matches || !Number.isFinite(revealAt)) return end;
+  const progress=Math.max(0,Math.min(1,(now-revealAt)/480));
+  return revealFrom+(end-revealFrom)*(1-(1-progress)**2);
+}
 const eventNames = ["Trader", "Hertzline step", "Hertzline support", "Hertzline return", "Hertzline buy", "Hertzline burn"];
 var c = (e) => document.getElementById(e),
   Ee = 1,
@@ -158,7 +166,7 @@ function Mt(e, t) {
       (Ge[r] = 0),
       (qe[r] = e),
       t &&
-        ((G = o),
+        (((!officialMarket || E!==1 || !r || motionPreference.matches) && (G = o)),
         !ie &&
           w < r &&
           w >= r - 1 - 1e-6 &&
@@ -176,6 +184,7 @@ function Mt(e, t) {
   }
 }
 function Kt() {
+  revealAt = -Infinity;
   markerSignature = "";
   if (!f) {
     hideMarker();
@@ -576,15 +585,19 @@ function positionPlotEvents(xAt, yAt, top, bottom) {
   i.restore();
   if (activeMarker) showMarker(activeMarker);
 }
-function drawPriceArea(first, last, xAt, yAt, baseline) {
+function drawPriceArea(first, last, xAt, yAt, baseline, tip) {
   if (first > last) return;
+  const end=Math.max(first,Math.min(last,tip));
+  const whole=Math.floor(end), fraction=end-whole;
+  const endX=xAt(end), endY=fraction?yAt(whole)+(yAt(whole+1)-yAt(whole))*fraction:yAt(whole);
   const line = new Path2D();
   line.moveTo(xAt(first), yAt(first));
-  for (let index = first + 1; index <= last; index++) {
+  for (let index = first + 1; index <= whole; index++) {
     line.lineTo(xAt(index), yAt(index));
   }
+  if(fraction)line.lineTo(endX,endY);
   const area = new Path2D(line);
-  area.lineTo(xAt(last), baseline);
+  area.lineTo(endX, baseline);
   area.lineTo(xAt(first), baseline);
   area.closePath();
   const fill = i.createLinearGradient(0, 0, 0, baseline);
@@ -599,7 +612,7 @@ function drawPriceArea(first, last, xAt, yAt, baseline) {
   i.stroke(line);
   if (last === f - 1) {
     i.beginPath();
-    i.arc(xAt(last), yAt(last), 2.7, 0, Math.PI * 2);
+    i.arc(endX, endY, 2.7, 0, Math.PI * 2);
     i.fillStyle = A.fg;
     i.fill();
   }
@@ -706,7 +719,7 @@ function Ln(e, t) {
         h && ((i.fillStyle = A.volM), i.fillRect(b, Ct - g - h, le, h)));
     }
   const pointY = index => be(index === f - 1 ? G : K[index]);
-  drawPriceArea(d, a, r, pointY, ae + Ue);
+  drawPriceArea(d, a, r, pointY, ae + Ue, revealedIndex(t));
   renderEvents(d, a, r, B);
   positionPlotEvents(r, pointY, ae, ae + Ue);
   ((i.font = A.labelFont),
@@ -931,11 +944,11 @@ var Ot = performance.now();
 function Ut(e, t) {
   if (f) {
     let n = K[f - 1];
-    ((G += (n - G) * (1 - Math.exp(-e / 45))),
+    ((G += (n - G) * (1 - Math.exp(-e / (officialMarket && E===1 && !motionPreference.matches ? 135 : 45)))),
       Math.abs(n - G) < n * 1e-7 && (G = n));
   }
   (Qe > 0 && t - _t > 70 && (xn(Qe), (Qe = 0), (_t = t)),
-    officialMarket ? (M.dataset.mmActive==="true" && dn(t)) : heartbeat ? dn(t) : updateAge(),
+    officialMarket ? null : heartbeat ? dn(t) : updateAge(),
     Ln(e, t),
     En());
 }
@@ -1036,7 +1049,11 @@ export function officialRows(rows, reset, supply, usd, symbol) {
   const scale = supply * (usd || 1);
   if (Ee !== scale) beatValuation(supply, usd || 1);
   if (reset) loadTrades(rows);
-  else addTrades(rows);
+  else if(rows.length){
+    const before=f,now=performance.now(),tip=revealedIndex(now);
+    addTrades(rows);
+    if(before && f>before && E===1){revealFrom=tip;revealAt=now;}
+  }
   if(rows.length){const last=rows.at(-1);yt=performance.now()-Math.max(0,Date.now()-last.time);}
 }
 

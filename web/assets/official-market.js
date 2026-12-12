@@ -1,4 +1,4 @@
-import {officialRows} from "./candles.js?v=eventboxes";
+import {officialRows} from "./candles.js?v=livetrack2";
 const api="https://hertzline-market-feed.vercel.app/api/creator";
 const el=id=>document.getElementById(id);
 function value(id,n,digits){
@@ -18,19 +18,34 @@ export function start(mint,initial){
   el("fhT").textContent="Hertzline trades";el("fhT").title="Market trades for "+mint;
   el("nbK").title="Hertzline execution status";el("marketStatus").hidden=true;
   el("cv").dataset.mmActive="false";el("tm").querySelectorAll("i").forEach(p=>p.classList.remove("on"));
+  const receipt=el("latestMM");
+  receipt.hidden=true;
+  const nextValue=el("nbI").parentElement;
+  nextValue.classList.add("execution-state");
+  nextValue.querySelector(".u").hidden=true;
   officialRows([],true,1,1,"HERTZLINE");
   function renderStats(){
     if(!coin||!metrics)return;
     const supply=Number(coin.supply)/10**coin.decimals,initial=Number(coin.initialSupply)/10**coin.decimals;
-    const fees=metrics.feesScope!=="lifetime"||metrics.fees==null?null:Number(metrics.fees)/1e9,volume=metrics.volume==null?null:Number(metrics.volume)/1e9;
+    const fees=metrics.fees==null?null:Number(metrics.fees)/1e9,volume=metrics.volume==null?null:Number(metrics.volume)/1e9;
     const dollars=n=>n!=null&&usd?"$"+(usd*n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"";
     value("fee",fees,5);value("vol",volume,3);value("burn",initial>0?(initial-supply)/initial*100:null,4);value("sup",supply/1e6,3);
-    el("feeS").textContent=fees==null?"Verifying lifetime fees":dollars(fees);
+    el("feeS").textContent=metrics.feesScope==="lifetime"?dollars(fees):fees==null?"Verifying lifetime fees":"Indexed so far";
     el("feeS").title=metrics.feesScope==="lifetime"?"Fees earned since launch":"Verifying creator fees earned by this mint since launch.";
     el("volS").textContent=volume==null?"Verifying MM trades":dollars(volume);
     el("volS").title="Finalized swap volume executed by the Hertzline operator for this mint.";
     el("burnS").textContent=Math.floor(initial-supply).toLocaleString("en-US")+" "+coin.symbol;el("supS").textContent=coin.symbol;
-    el("cv").dataset.mmActive=String(["idle","checked","submitted","waiting_confirmation"].includes(metrics.mmState));
+    const labels={idle:"Watching",checked:"Checked",submitted:"Submitted",waiting_confirmation:"Confirming",waiting_fees:"Waiting",waiting_fee_payer:"Waiting",review_required:"In review",budget_limit:"At limit"};
+    el("nbI").textContent=metrics.mmState?(labels[metrics.mmState]||metrics.mmState.replaceAll("_"," ")):"Pending";
+    el("nbF").textContent="";
+    nextValue.title=metrics.checkedAt?"Last executor scan: "+new Date(metrics.checkedAt).toLocaleString():"Waiting for an executor update";
+    const last=metrics.actions?.find(a=>/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(a.hash));
+    if(last){
+      receipt.href="https://solscan.io/tx/"+last.hash;
+      receipt.textContent="MM "+(last.action||"trade")+" "+(last.sol?last.sol.toFixed(4)+" SOL ":"")+"\u2197";
+      receipt.title="Latest finalized MM action ? "+new Date(last.time).toLocaleString();
+      receipt.hidden=false;
+    }
     el("nbK").title=metrics.mmState?"Hertzline executor: "+metrics.mmState:"No MM execution is scheduled for this market.";
     el("cv").dataset.quote=usd?"USD":"SOL";
     el("cv").setAttribute("aria-label",coin.symbol+" market cap area chart in "+(usd?"USD":"SOL"));
@@ -50,6 +65,14 @@ export function start(mint,initial){
       if(prior&&prior.type!==type)relabel=true;
       known.set(t.key,{...t,amount,price:t.price||t.sol/amount,type,operator});
     }
+    // Keep confirmed operator fills even after they leave the market feed's rolling window.
+    const marketHashes=new Set([...known.values()].filter(t=>!t.key.startsWith("mm/")).map(t=>t.hash));
+    for(const a of actions.values()){
+      const key="mm/"+a.hash;
+      if(marketHashes.has(a.hash)){if(known.delete(key))relabel=true;continue;}
+      const amount=Number(a.rawTokens)/10**coin.decimals;
+      if(amount>0 && a.sol>0)known.set(key,{...a,key,amount,price:a.sol/amount,type:actionTypes[a.action]||0});
+    }
     for(const e of metrics?.actions||[]){
       if(e.action!=="burn"||known.has(e.hash+"/burn"))continue;
       const at=[...known.values()].filter(t=>t.time<=e.time&&t.price>0).sort((a,b)=>b.time-a.time)[0];
@@ -66,6 +89,7 @@ export function start(mint,initial){
   function refresh(action,delay,accept){
     async function tick(){
       if(abort.signal.aborted)return;
+      const started=performance.now();
       try{
         if(!document.hidden){
           const r=await fetch(api+"?action="+action+"&mint="+mint,{cache:"no-store",signal:AbortSignal.any([abort.signal,AbortSignal.timeout(15000)])});
@@ -76,7 +100,7 @@ export function start(mint,initial){
       }catch{
         if(!abort.signal.aborted&&action==="official-tape"){el("marketStatus").textContent="Reconnecting";el("marketStatus").hidden=false;}
       }
-      if(!abort.signal.aborted){const timer=setTimeout(()=>{timers.delete(timer);tick();},delay);timers.add(timer);}
+      if(!abort.signal.aborted){const timer=setTimeout(()=>{timers.delete(timer);tick();},Math.max(200,delay-(performance.now()-started)));timers.add(timer);}
     }
     tick();
   }
@@ -85,13 +109,13 @@ export function start(mint,initial){
     renderStats();renderRows();
     if(!tape.trades.length)el("chartMessage").querySelector("strong").textContent="Waiting for the first confirmed swap";
   }
-  refresh("official-tape",1800,data=>{
+  refresh("official-tape",1000,data=>{
     tape=data;if(!coin&&data.coin)coin=data.coin;if(data.usd>0)usd=data.usd;
     if(coin)el("fhT").textContent="$"+coin.symbol+" trades";
     if(!ordered.length&&!tape.trades.length)el("chartMessage").querySelector("strong").textContent="Waiting for the first confirmed swap";
     el("marketStatus").textContent=data.delayed?"Reconnecting":"";el("marketStatus").hidden=!data.delayed;
     renderStats();renderRows();
   });
-  refresh("official-metrics",8500,data=>{metrics=data;coin=data.coin;renderStats();renderRows();});
-  return ()=>{abort.abort();for(const timer of timers)clearTimeout(timer);};
+  refresh("official-metrics",6500,data=>{metrics=data;coin=data.coin;renderStats();renderRows();});
+  return ()=>{abort.abort();receipt.hidden=true;nextValue.classList.remove("execution-state");nextValue.querySelector(".u").hidden=false;for(const timer of timers)clearTimeout(timer);};
 }

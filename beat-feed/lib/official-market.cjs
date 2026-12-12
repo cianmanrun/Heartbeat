@@ -10,7 +10,7 @@ const sortTrades=(a,b)=>b.time-a.time||b.slot-a.slot||b.index-a.index||b.event-a
 async function tape(rpc,redis,mint){
   const id=mint.toString(),key="hz:official:tape:1:"+id;
   const cache=JSON.parse(await redis("GET",key)||"null");
-  if(cache&&Date.now()-cache.checkedAt<1800)return cache;
+  if(cache&&Date.now()-cache.checkedAt<900)return cache;
   const pool=canonicalPumpPoolPda(mint).toString(),curve=bondingCurvePda(mint).toString();
   const byKey=new Map((cache?.trades||[]).map(t=>[t.key,t]));
   let usd=cache?.usd||null;
@@ -53,7 +53,7 @@ async function tape(rpc,redis,mint){
 async function history(rpc,redis,mint,kind){
   const pool=canonicalPumpPoolPda(mint),curve=bondingCurvePda(mint);
   const account=kind==="mm"?new PublicKey(authority):kind==="curve"?curve:pool;
-  const key="hz:official:history:1:"+mint+":"+kind;
+  const key="hz:official:history:"+(kind==="mm"?"2":"1")+":"+mint+":"+kind;
   const old=await redis("GET",key);
   const state=old?JSON.parse(old):{sum:"0",head:null,before:null,target:null,complete:false,checked:0,actions:[]};
   if(Date.now()-state.checked<(state.complete?12000:3500))return state;
@@ -67,7 +67,7 @@ async function history(rpc,redis,mint,kind){
       if(!tx)throw Error("Transaction not yet available");
       const events=[];
       for(const t of parseTrades(tx,mint.toString(),pool.toString(),events)){
-        if(kind==="mm"&&t.operator){sum+=BigInt(t.quoteLamports);next.actions.push({hash:t.signature,time:t.time,action:t.action,operator:true});}
+        if(kind==="mm"&&t.operator){sum+=BigInt(t.quoteLamports);next.actions.push({hash:t.signature,time:t.time,action:t.action||(t.buy?"buy":"sell"),sol:t.sol,rawTokens:t.rawTokens,buy:t.buy,slot:tx.slot,operator:true});}
         else if(kind===t.venue)sum+=BigInt(t.feeLamports);
       }
       if(kind==="mm")for(const e of events.filter(e=>e.operator&&e.type==="burn"))next.actions.push({hash:e.signature,time:e.time,action:"burn",rawTokens:e.rawTokens,operator:true});
@@ -121,7 +121,7 @@ module.exports=async function market(req,res,redis){
   if(!address(id)||(await require("./official.cjs").read(redis)).officialMint!==id)return res.status(404).json({error:"Mint is not selected"});
   const mint=new PublicKey(id),rpc=new Connection(process.env.SOLANA_RPC_URL,{commitment:"confirmed",disableRetryOnRateLimit:true});
   res.setHeader("Cache-Control","public, max-age=0, must-revalidate");
-  res.setHeader("Vercel-CDN-Cache-Control","public, s-maxage=2, must-revalidate");
+  res.setHeader("Vercel-CDN-Cache-Control",req.query.action==="official-tape"?"public, s-maxage=1, must-revalidate":"public, s-maxage=2, must-revalidate");
   if(req.query.action==="official-tape"){
     const [data,stored]=await Promise.all([tape(rpc,redis,mint),redis("GET","hz:official:market:"+id)]);
     const c=stored&&JSON.parse(stored);
@@ -135,14 +135,17 @@ async function metrics(rpc,redis,mint){
     require("./coins.cjs").observe(rpc,redis,mint,true),indexedFees(redis,mint),history(rpc,redis,mint,"mm"),
     redis("GET","hz:executor:latest")]);
   const coin=JSON.parse(await redis("GET","hz:official:market:"+id)||"null");if(!coin)throw Error("Waiting for market");
-  let fees=indexed;
+  let fees=indexed,feesScope=fees===null?"indexing":"lifetime";
   if(fees===null){
     const [a,b]=await Promise.all(["curve","pool"].map(kind=>history(rpc,redis,mint,kind)));
-    if(a.complete&&b.complete)fees=String(BigInt(a.sum)+BigInt(b.sum));
+    if(a.checked||b.checked){
+      fees=String(BigInt(a.sum)+BigInt(b.sum));
+      if(a.complete&&b.complete)feesScope="lifetime";
+    }
   }
   const job=JSON.parse(status||"null");
   return {mint:id,coin,fees,
-    feesScope:fees!==null?"lifetime":"indexing",volume:mm.complete?mm.sum:null,actions:mm.actions,
+    feesScope,checkedAt:job?.officialMint===id?job.checkedAt:null,volume:mm.complete?mm.sum:null,actions:mm.actions,
     mmState:job?.officialMint===id&&Date.now()-job.checkedAt<900000?job.officialState:null};
 }
 module.exports.initialSnapshot=async function initialSnapshot(rpc,redis,mint){

@@ -12,13 +12,13 @@ async function selectMarket(config){
   stop?.();stop=null;
   reference?.setReferenceActive(false);
   if(activeMint){
-    const {start}=await import("./official-market.js?v=launchmask1");
+    const {start}=await import("./official-market.js?v=livetrack2");
     if(version===generation){
       stop=start(activeMint,config.snapshot);
       setPending(false);
     }
   }else{
-    reference=await import("./beat-market.js?v=launchmask1");
+    reference=await import("./beat-market.js?v=livetrack2");
     if(version===generation)reference.setReferenceActive(true);
   }
 }
