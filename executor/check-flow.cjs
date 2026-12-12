@@ -53,7 +53,15 @@ async function check(){
   assert.deepEqual(response(400000000n,140000000n,incoming),{action:"return",amount:10000000n});
 
   const strongSale={drained:true,displacement:3000000000n};
-  assert.equal(response(0n,2959000000n,strongSale).amount,200000000n);
+  // The 100 SOL fixture is depth-limited to 0.25 SOL even with a larger buy cap.
+  assert.equal(response(0n,2959000000n,strongSale).amount,250000000n);
+  const deepPool={base:4_000_000_000_000n,effective:4_000_000_000_000n,depth:4_000_000_000_000n};
+  const largeSale={drained:true,displacement:60_000_000_000n};
+  for(const [inventory,action] of [[0n,"buy"],[1_000_000_000n,"support"]]){
+    const pool={...deepPool,inventory};
+    assert.equal(choose(pool,20_000_000_000n,0n,null),null);
+    assert.deepEqual(choose(pool,20_000_000_000n,0n,largeSale),{action,amount:5_000_000_000n});
+  }
   assert.equal(response(0n,40000000n,strongSale).amount,12413793n);
   assert.equal(response(0n,2959000000n,outgoing).amount,30000000n);
   const shallow={...unit,depth:8000000000n,inventory:0n};

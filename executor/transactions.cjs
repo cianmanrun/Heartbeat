@@ -10,7 +10,7 @@ function readReceipts() {
   if (!fs.existsSync(receipts)) return [];
   return fs.readFileSync(receipts,"utf8").trim().split("\n").filter(Boolean).map(line=>JSON.parse(line));
 }
-const officialBuyCapLamports=200000000, officialSellCapLamports=10000000;
+const officialBuyCapLamports=5_000_000_000, officialSellCapLamports=10000000;
 const inventoryActions=new Set(["official_buy","official_support","official_step","official_return","official_burn"]);
 function withinBudget(kind,budget,day) {
   if(!Number.isSafeInteger(budget)||budget<0)return false;
