@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Devnot &middot; Hertzline</title><meta name="description" content="Engineering notes on Hertzline, its market data and the work leading up to its first pool.">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
+<link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/use.css"><link rel="stylesheet" href="/assets/shared.css">
+<script defer src="/assets/navigation.js"></script>
+</head><body>
+<!--header-->
+<main class="use"><div class="hero"><h1>Devnot</h1><p class="sub">Engineering notes on Hertzline, its market data and the work leading up to its first pool.</p></div><div class="ways"><section class="way"><div class="wh"><span class="n" aria-hidden="true">1</span><h2>First public frontend</h2><p class="lead">The current release establishes the terminal and creator setup flow.</p></div><ol class="steps"><li><span>The terminal has dedicated fields for fee receipts, liquidity deposits and two-sided price impact.</span></li><li><span>The coin directory starts with an empty registry. New listings require a verified mint, pool and fee recipient.</span></li><li><span>Creators can preview a SOL-paired project locally in the setup form. The official token address will appear in the header once published.</span></li></ol></section><section class="way"><div class="wh"><span class="n" aria-hidden="true">2</span><h2>Next milestones</h2><p class="lead">Planned work before live liquidity execution.</p></div><ol class="steps"><li><span>Reconcile confirmed fee receipts and reserve balances with Solana transaction signatures.</span></li><li><span>Replay quiet and active markets to compare both sides of a fixed-size quote before and after a deposit.</span></li><li><span>Test budget limits, duplicate transaction handling and recovery after an interrupted deposit. Publish the first market once its vault and LP ownership can be verified.</span></li></ol></section></div><div class="foot"><a href="/use/">Use Hertzline</a> <a href="/devnot/">Devnot</a> <a href="/docs/">Docs</a></div></main>
+
+</body></html>

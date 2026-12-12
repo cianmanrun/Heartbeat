@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hertzline</title><meta name="description" content="Creator-funded liquidity on Solana. Track reserves, liquidity deposits and price impact.">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
+<link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/index.css"><link rel="stylesheet" href="/assets/shared.css">
+<script defer src="/assets/navigation.js"></script>
+</head><body class="dashboard">
+<!--header-->
+
+<section class="stats" aria-label="Market metrics"><div class="stat"><div class="k">Creator fees</div><div class="v"><span class="i">&mdash;</span><span class="u">SOL</span></div><div class="s">Received by the reserve</div></div><div class="stat"><div class="k">Liquidity added</div><div class="v"><span class="i">&mdash;</span><span class="u">SOL</span></div><div class="s">SOL side of deposits</div></div><div class="stat"><div class="k">Buy impact</div><div class="v"><span class="i">&mdash;</span><span class="u">%</span></div><div class="s">1 SOL quote</div></div><div class="stat"><div class="k">Sell impact</div><div class="v"><span class="i">&mdash;</span><span class="u">%</span></div><div class="s">1 SOL equivalent</div></div>
+<div class="stat beat"><div class="k">Pool status</div><div class="v nb"><span class="i">&mdash;</span></div><div class="s">Awaiting launch</div></div></section>
+<div class="main">
+<section class="chart" aria-label="HERTZ price chart"><div class="tf" id="tf" role="group" aria-label="Candle size"><button disabled type="button" data-tf="1" aria-pressed="true">1s</button><button disabled type="button" data-tf="5">5s</button><button disabled type="button" data-tf="15">15s</button><button disabled type="button" data-tf="30">30s</button><button disabled type="button" data-tf="60">1m</button><button disabled type="button" data-tf="180">3m</button><button disabled type="button" data-tf="300">5m</button><button disabled type="button" data-tf="900">15m</button><button disabled type="button" data-tf="3600">1h</button><button disabled type="button" data-tf="all">All</button></div>
+<canvas id="cv" aria-hidden="true"></canvas><div class="chart-empty"><strong>$HERTZ / SOL</strong><span>Chart opens with the first verified pool.</span></div></section>
+<aside class="feed" aria-label="Pool activity"><div class="fh"><span class="ttl">Pool activity</span></div><div class="fl"><p class="empty-feed">No confirmed liquidity events yet.</p></div></aside></div>
+<footer class="foot"><div class="legend"><span><i class="hbc"></i><i class="hbc dn"></i>Liquidity deposits</span><span>Fee receipts</span><span>Reserve movements</span></div><div class="links"><a href="/docs/">How Hertzline works</a></div></footer>
+
+</body></html>

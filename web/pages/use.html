@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Use Hertzline</title><meta name="description" content="Prepare a new project or review the requirements for an existing pool.">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
+<link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/use.css"><link rel="stylesheet" href="/assets/shared.css">
+<script defer src="/assets/navigation.js"></script>
+</head><body>
+<!--header-->
+<main class="use"><div class="hero"><h1>Two ways to use Hertzline</h1><p class="sub">Build market depth with creator fees from a SOL-paired token.</p></div><div class="ways"><section class="way"><div class="wh"><span class="n" aria-hidden="true">1</span><h2>Prepare a new project</h2><p class="lead">Preview the token details and first buy before launch.</p></div><form id="lf">
+      <div class="fa">
+      <label class="pic" id="pic">
+        <span class="box" id="picBox"></span>
+        <span><b id="picName">Image</b><span class="k">png, jpg, gif or webp, up to 4 MB. Choose an image.</span></span>
+        <input id="fImg" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+      </label>
+      <div class="row">
+        <label class="f"><span class="k">Ticker</span><input id="fSym" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="TICKER" required></label>
+        <label class="f"><span class="k">Name</span><input id="fName" maxlength="24" autocomplete="off" placeholder="Coin name" required></label>
+      </div>
+      <label class="f"><span class="k">Description<i>optional</i></span><textarea id="fDesc" maxlength="500" rows="2"></textarea></label>
+      <div class="row row3">
+        <label class="f"><span class="k">X<i>optional</i></span><input id="fX" maxlength="200" inputmode="url" autocomplete="off" placeholder="https://x.com/…"></label>
+        <label class="f"><span class="k">Website<i>optional</i></span><input id="fWeb" maxlength="200" inputmode="url" autocomplete="off" placeholder="https://…"></label>
+        <label class="f"><span class="k">Telegram<i>optional</i></span><input id="fTg" maxlength="200" inputmode="url" autocomplete="off" placeholder="https://t.me/…"></label>
+      </div>
+
+      <div class="f"><span class="k">Pair</span><span>SOL</span></div>
+      <div class="f" id="buyF">
+        <span class="k">First buy</span>
+        <div class="chips" id="buys" role="group" aria-label="First buy">
+          <button type="button" data-buy="0" aria-pressed="true">none</button><button type="button" data-buy="0.1" aria-pressed="false">0.1 SOL</button><button type="button" data-buy="0.5" aria-pressed="false">0.5 SOL</button><button type="button" data-buy="1" aria-pressed="false">1 SOL</button>
+          <input id="fBuy" inputmode="decimal" autocomplete="off" placeholder="custom" aria-label="Custom first buy in SOL">
+        </div>
+      </div>
+
+      </div>
+      <div class="fb">
+      <div class="pv">
+        <div class="pvh"><span class="pvi" id="pvImg"><img src="/assets/hertzline.png" width="24" height="24" alt=""></span><span class="pvt"><b id="pvName"></b><span id="pvSym"></span></span><span class="pvp" id="sPair"></span></div>
+        <dl class="sum"><dt>First buy</dt><dd id="sBuy"></dd></dl>
+      </div>
+      <div class="act"><button class="btn" type="submit">Review setup</button></div>
+      <p class="st" id="st" role="status" aria-live="polite"></p>
+      </div>
+    </form></section><section class="way"><div class="wh"><span class="n" aria-hidden="true">2</span><h2>Connect an existing market</h2><p class="lead">Initial eligibility for SOL-paired markets.</p></div><ol class="steps"><li><span>Identify the Solana mint and its graduated PumpSwap pool.</span></li><li><span>Check the creator-fee recipient and whether its allocation is already locked.</span></li><li><span>Review reserve permissions and LP ownership before committing any fees.</span></li><li><span>Verified markets will appear in Coins when indexing opens.</span></li></ol><div class="act"><a class="btn" href="/docs/">Read the docs</a></div></section></div><div class="foot"><a href="/use/">Use Hertzline</a> <a href="/devnot/">Devnot</a> <a href="/docs/">Docs</a></div></main>
+<script defer src="/assets/setup.js"></script>
+</body></html>
