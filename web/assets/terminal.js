@@ -7,7 +7,7 @@ async function selectMarket(config){
   stop?.();stop=null;
   reference?.setReferenceActive(false);
   if(activeMint){
-    const {start}=await import("./official-market.js?v=market3");
+    const {start}=await import("./official-market.js?v=market4");
     if(version===generation)stop=start(activeMint);
   }else{
     reference=await import("./beat-market.js?v=market3");
