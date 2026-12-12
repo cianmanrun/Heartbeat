@@ -61,10 +61,15 @@ function disconnect() {
     socket=null;
   }
 }
+function feedStatus(message) {
+  const status = el("marketStatus");
+  status.textContent = message;
+  status.hidden = !message;
+}
 function retrySnapshot() {
   disconnect();
   if (paused) return;
-  set("marketStatus",loaded ? "Reconnecting" : "Retrying $BEAT feed");
+  feedStatus(loaded ? "Reconnecting" : "Retrying $BEAT feed");
   clearTimeout(retry);
   retry=setTimeout(refresh,reconnectDelay);
   reconnectDelay=Math.min(reconnectDelay*2,15000);
@@ -97,7 +102,7 @@ function subscribe() {
     totals=readTotals(frame,8+32*count);
     renderTotals();
     reconnectDelay=1500;
-    set("marketStatus","Live");
+    feedStatus("");
     if (+el("cv").dataset.trades>64000) retrySnapshot();
   };
 }
@@ -123,7 +128,7 @@ async function refresh() {
     sequence=first+count;
     loaded=true;
     el("chartMessage").hidden=true;
-    set("marketStatus","Connecting live feed");
+    feedStatus("Connecting live feed");
     subscribe();
   } catch {
     retrySnapshot();
