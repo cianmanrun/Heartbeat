@@ -378,6 +378,35 @@ function He(e, t, n, o) {
     (i.fillStyle = e === 5 ? A.burn : A.hb),
     i.fill());
 }
+function drawPriceArea(first, last, xAt, yAt, baseline) {
+  if (first > last) return;
+  const line = new Path2D();
+  line.moveTo(xAt(first), yAt(first));
+  for (let index = first + 1; index <= last; index++) {
+    line.lineTo(xAt(index), yAt(index));
+  }
+  const area = new Path2D(line);
+  area.lineTo(xAt(last), baseline);
+  area.lineTo(xAt(first), baseline);
+  area.closePath();
+  const fill = i.createLinearGradient(0, 0, 0, baseline);
+  fill.addColorStop(0, "rgba(228, 235, 245, 0.24)");
+  fill.addColorStop(1, "rgba(228, 235, 245, 0.015)");
+  i.save();
+  i.fillStyle = fill;
+  i.fill(area);
+  i.lineWidth = 1.7;
+  i.lineJoin = "round";
+  i.strokeStyle = A.fg;
+  i.stroke(line);
+  if (last === f - 1) {
+    i.beginPath();
+    i.arc(xAt(last), yAt(last), 2.7, 0, Math.PI * 2);
+    i.fillStyle = A.fg;
+    i.fill();
+  }
+  i.restore();
+}
 function Ln(e, t) {
   if ((i.setTransform(Je, 0, 0, Je, 0, 0), i.clearRect(0, 0, ne, j), !f))
     return;
@@ -418,12 +447,13 @@ function Ln(e, t) {
     R = -1 / 0,
     se = 0;
   for (let s = d; s <= a; s++) {
-    (ee[s] < O && (O = ee[s]), Z[s] > R && (R = Z[s]));
+    O = Math.min(O, K[s]);
+    R = Math.max(R, K[s]);
     let b = Ae[s] + me[s];
     b > se && (se = b);
   }
   a < d && (O = R = K[f - 1]);
-  let z = Math.max(R - O, R * 0.002),
+  let z = Math.max(R - O, R * 0.002, Number.EPSILON),
     vt = (!!m && m.moved) || !!N || t - Ft < 350;
   C !== C
     ? ((W = R + z * 0.15),
@@ -478,32 +508,16 @@ function Ln(e, t) {
       (g && ((i.fillStyle = A.volP), i.fillRect(b, Ct - g, le, g)),
         h && ((i.fillStyle = A.volM), i.fillRect(b, Ct - g - h, le, h)));
     }
-  for (let s = a; s >= d; s--) {
-    let b = Math.round(r(s) - le / 2),
-      g = ze[s],
-      h = s === f - 1 ? G : K[s],
-      ce = h >= g,
-      v = Ge[s] ? (ce ? A.up : A.down) : ce ? A.hbUp : A.hbDown,
-      fe = be(g),
-      J = be(h),
-      ue = Math.min(fe, J),
-      ge = Math.max(1, Math.abs(J - fe)),
-      Ie = b + (le >> 1) + 0.5;
-    ((i.fillStyle = i.strokeStyle = v), (i.lineWidth = 1));
-    let Q = be(Z[s]),
-      We = be(ee[s]);
-    (We - Q > ge + 0.5 &&
-      (i.beginPath(), i.moveTo(Ie, Q), i.lineTo(Ie, We), i.stroke()),
-      i.fillRect(b, ue, le, ge));
-  }
+  const pointY = index => be(index === f - 1 ? G : K[index]);
+  drawPriceArea(d, a, r, pointY, ae + Ue);
   for (let s = a; s >= d; s--) {
     if (!me[s] && !Ae[s]) continue;
     let b = Math.round(r(s) - le / 2) + (le >> 1) + 0.5,
       g = 0,
       h = 0,
       ce = 0,
-      v = be(ee[s]) + 6 + q / 2,
-      fe = be(Z[s]) - 6 - q / 2,
+      v = pointY(s) + 6 + q / 2,
+      fe = pointY(s) - 6 - q / 2,
       J = q + 3;
     for (let ue = qe[s]; ue < Se[s]; ue++) {
       if (heartbeat && !(k[ue] & 1)) continue;
@@ -662,7 +676,7 @@ function En() {
     ((Dt.hidden = !0),
       (ft.hidden = !1),
       (ut.hidden = !1),
-      Re(ft, "Candle " + jt(U[t] * E)),
+      Re(ft, "Interval " + jt(U[t] * E)),
       Re(ut, ot(ze[t] * Ee) + " \u2192 " + ot(K[t] * Ee)),
       (ht.hidden = L < 0));
   } else {

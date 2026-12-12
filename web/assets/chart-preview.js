@@ -1,4 +1,4 @@
-import { units, loadTrades, addTrades } from "./candles.js?v=preview1";
+import { units, loadTrades, addTrades } from "./candles.js?v=area1";
 
 const el = id => document.getElementById(id);
 document.body.dataset.preview = "true";
@@ -6,7 +6,7 @@ document.title = "Chart preview | Hertzline";
 el("previewBar").hidden = false;
 el("reserveView").hidden = true;
 el("fhT").textContent = "Recorded BEAT/SOL trades";
-el("cv").setAttribute("aria-label", "Historical BEAT/SOL candle chart");
+el("cv").setAttribute("aria-label", "Historical BEAT/SOL area chart");
 document.querySelector(".stats").setAttribute("aria-label", "Recorded sample statistics");
 const labels = ["Last sample price", "Sample volume", "Sample high", "Sample low", "Trades shown"];
 document.querySelectorAll(".stats .k").forEach((node, i) => node.textContent = labels[i]);

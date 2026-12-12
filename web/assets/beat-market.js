@@ -1,4 +1,4 @@
-import { beatRows, beatValuation, units } from "./candles.js?v=legend4";
+import { beatRows, beatValuation, units } from "./candles.js?v=area1";
 
 const snapshotURL = "https://hertzline-market-feed.vercel.app/beat-snapshot";
 const mint = "3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump";
@@ -14,7 +14,7 @@ set("feeU","SOL");
 set("volU","SOL");
 set("highUnit","%");
 set("lowUnit","M");
-el("cv").setAttribute("aria-label","Heartbeat $BEAT market cap in USD");
+el("cv").setAttribute("aria-label","Heartbeat $BEAT market cap area chart in USD");
 document.body.classList.add("beat-feed");
 
 let initialSupply, circulating, solUsd, totals;
