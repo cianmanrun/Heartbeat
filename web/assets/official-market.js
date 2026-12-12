@@ -1,4 +1,4 @@
-import {officialRows} from "./candles.js?v=unitprice1";
+import {officialRows,setOfficialActions} from "./candles.js?v=mmwindow2";
 const api="https://hertzline-market-feed.vercel.app/api/creator";
 const el=id=>document.getElementById(id);
 function value(id,n,digits){
@@ -23,6 +23,11 @@ export function start(mint,initial){
   const nextValue=el("nbI").parentElement;
   nextValue.classList.add("execution-state");
   nextValue.querySelector(".u").hidden=true;
+  const checkLabel=document.createElement("div");
+  checkLabel.className="s";
+  const pips=el("tm");
+  pips.replaceWith(checkLabel);
+  setOfficialActions([]);
   officialRows([],true,null,"HERTZLINE");
   const history=el("mmHistory"),feed=history.closest(".feed");
   const legendKey=document.querySelector(".legend").firstElementChild;
@@ -44,6 +49,7 @@ export function start(mint,initial){
     const key=JSON.stringify([coin.decimals,coin.symbol,actions]);
     if(key===previousActions)return;
     previousActions=key;
+    setOfficialActions(actions);
     const rows=[];
     for(const action of actions){
       if(!/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(action.hash))continue;
@@ -62,6 +68,29 @@ export function start(mint,initial){
     history.replaceChildren(...rows);
     if(!rows.length)history.textContent="No finalized MM actions found yet.";
   }
+  const stateLabels={idle:"Watching",checked:"Checked",submitted:"Submitted",waiting_confirmation:"Confirming",waiting_fees:"Waiting for fees",waiting_market:"Waiting for market",waiting_fee_payer:"Waiting for SOL",review_required:"In review",budget_limit:"At limit"};
+  function renderNextCheck(){
+    const now=Date.now(), checked=metrics?.checkedAt, next=metrics?.nextCheckAt;
+    const fresh=Number.isFinite(checked) && now-checked<150000;
+    const left=Number.isFinite(next)?Math.ceil((next-now)/1000):null;
+    let label="Awaiting scan", caption="Executor status";
+    if(fresh){
+      const state=stateLabels[metrics.mmState]||"Checked";
+      if(left!==null && left>0){
+        label=String(left); caption="Next check / "+state;
+      }else if(left!==null && left>=-30){
+        label="Due"; caption="Awaiting scan result";
+      }else{
+        label=state; caption=left===null?"Last scan "+new Date(checked).toLocaleTimeString([],{hour12:false}):"Scan update delayed";
+      }
+    }else if(checked)caption="Last scan "+new Date(checked).toLocaleTimeString([],{hour12:false});
+    el("nbI").textContent=label;
+    el("nbF").textContent="";
+    nextValue.querySelector(".u").hidden=!(fresh && left>0);
+    checkLabel.textContent=caption;
+    nextValue.title=checked?"Last executor scan: "+new Date(checked).toLocaleString():"Waiting for an executor update";
+  }
+  const clock=setInterval(renderNextCheck,500);
   function renderStats(){
     if(!coin||!metrics)return;
     const supply=Number(coin.supply)/10**coin.decimals,initial=Number(coin.initialSupply)/10**coin.decimals;
@@ -80,10 +109,7 @@ export function start(mint,initial){
     el("volS").textContent=volume==null?"Verifying MM trades":dollars(volume);
     el("volS").title="Finalized swap volume executed by the Hertzline operator for this mint.";
     el("burnS").textContent=Math.floor(initial-supply).toLocaleString("en-US")+" "+coin.symbol;el("supS").textContent=coin.symbol;
-    const labels={idle:"Watching",checked:"Checked",submitted:"Submitted",waiting_confirmation:"Confirming",waiting_fees:"Waiting",waiting_fee_payer:"Waiting",review_required:"In review",budget_limit:"At limit"};
-    el("nbI").textContent=metrics.mmState?(labels[metrics.mmState]||metrics.mmState.replaceAll("_"," ")):"Pending";
-    el("nbF").textContent="";
-    nextValue.title=metrics.checkedAt?"Last executor scan: "+new Date(metrics.checkedAt).toLocaleString():"Waiting for an executor update";
+    renderNextCheck();
     updateHistory(metrics.actions,coin);
     const last=metrics.actions?.find(a=>/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(a.hash));
     if(last){
@@ -98,12 +124,12 @@ export function start(mint,initial){
     el("fhT").textContent="$"+coin.symbol+" trades";
   }
   function renderRows(){
-    if(!coin||!tape)return;
+    if(!coin||(!tape&&!metrics?.actions?.length))return;
     const actions=new Map((metrics?.actions||[]).filter(a=>a.action!=="burn").map(a=>[a.hash,a]));
     el("cv").dataset.quote=usd?"USD":"SOL";
     el("cv").setAttribute("aria-label",coin.symbol+" unit price in "+(usd?"USD":"SOL"));
     let relabel=false;
-    for(const t of tape.trades){
+    for(const t of tape?.trades||[]){
       const amount=t.amount??t.rawTokens/10**coin.decimals;
       if(!(amount>0&&t.sol>0))continue;
       const verified=actions.get(t.hash),operator=!!(t.operator||verified);
@@ -121,11 +147,11 @@ export function start(mint,initial){
       if(amount>0 && a.sol>0)known.set(key,{...a,key,amount,price:a.sol/amount,type:actionTypes[a.action]||0});
     }
     for(const e of metrics?.actions||[]){
-      if(e.action!=="burn"||known.has(e.hash+"/burn"))continue;
-      const at=[...known.values()].filter(t=>t.time<=e.time&&t.price>0).sort((a,b)=>b.time-a.time)[0];
+      if(e.action!=="burn")continue;
+      const at=[...known.values()].filter(t=>t.time<=e.time&&t.price>0&&t.sol>0).sort((a,b)=>b.time-a.time)[0];
       if(at)known.set(e.hash+"/burn",{...e,key:e.hash+"/burn",type:5,buy:false,amount:0,sol:0,price:at.price,burned:Number(e.rawTokens)/10**coin.decimals});
     }
-    const rows=[...known.values()].sort((a,b)=>a.time-b.time||(a.slot||0)-(b.slot||0)||(a.index||0)-(b.index||0)||(a.event||0)-(b.event||0));
+    const rows=[...known.values()].sort((a,b)=>a.time-b.time||(a.slot??Number.MAX_SAFE_INTEGER)-(b.slot??Number.MAX_SAFE_INTEGER)||(a.index||0)-(b.index||0)||(a.event||0)-(b.event||0)||Number(a.type===5)-Number(b.type===5));
     if(rows.length>4096){rows.splice(0,rows.length-3072);known=new Map(rows.map(t=>[t.key,t]));reset=true;}
     if(!rows.length)return;
     const rebuild=reset||relabel||ordered.some((t,i)=>t.key!==rows[i]?.key);
@@ -164,5 +190,5 @@ export function start(mint,initial){
     renderStats();renderRows();
   });
   refresh("official-metrics",6500,data=>{metrics=data;coin=data.coin;renderStats();renderRows();});
-  return ()=>{abort.abort();showHistory(false);toggle.replaceWith(legendKey);receipt.hidden=true;nextValue.classList.remove("execution-state");nextValue.querySelector(".u").hidden=false;for(const timer of timers)clearTimeout(timer);};
+  return ()=>{abort.abort();clearInterval(clock);checkLabel.replaceWith(pips);showHistory(false);toggle.replaceWith(legendKey);receipt.hidden=true;nextValue.classList.remove("execution-state");nextValue.querySelector(".u").hidden=false;for(const timer of timers)clearTimeout(timer);};
 }

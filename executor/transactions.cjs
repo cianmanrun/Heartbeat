@@ -34,7 +34,7 @@ async function reconcile(rpc,approvedMint) {
 async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,owner=null,officialDebit=0,burnLedger="0",tokenDelta="0",guard}) {
   if (fs.existsSync(pending)) throw Error("Outstanding transaction");
   const day=usage();
-  if (day.count>=12 || day.used+budget>120000000) return "idle";
+  if (day.count>=12 || day.used+budget>120000000) return "budget_limit";
   const payer=mm.publicKey;
   const lookupKeys=["Hyif6eWb8x88RVrvjPfabsgRYnwkVnyByEXTVTXbUcyP","A4yiwQvqAwKxfMqHQhJS8r5iB6yhWs2RsN7tiewjhCtH"];
   const tables=(await Promise.all(lookupKeys.map(async k=>(await rpc.getAddressLookupTable(new PublicKey(k))).value))).filter(t=>t?.isActive());

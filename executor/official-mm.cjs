@@ -113,7 +113,8 @@ async function plan(m,action,size){
 }
 async function runOfficial(rpc,mm,mint,cash,guard){
   if(BigInt(cash)<=keep)return "waiting_fee_payer";
-  if(usage().count>=12||usage().used>=Number(book))return "idle";
+  const day=usage();
+  if(day.count>=12||day.used>=Number(book))return "budget_limit";
   const m=await market(rpc,mint,mm.publicKey);if(!m)return "waiting_market";
   const receipts=readReceipts().filter(r=>!r.failed&&r.mint===mint.toBase58()&&r.kind.startsWith("official_"));
   const accrued=receipts.reduce((sum,r)=>sum+BigInt(r.burnLedger||0),0n);

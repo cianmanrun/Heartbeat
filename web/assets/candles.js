@@ -135,7 +135,7 @@ var te = 9,
   wt = () => ne - Xt,
   xt = () => ne - Xt - mn;
 function Mt(e, t) {
-  if (V[e] === 5 && P[e] === 0) {
+  if (!officialMarket && V[e] === 5 && P[e] === 0) {
     f && (Se[f - 1] = e + 1);
     return;
   }
@@ -382,10 +382,47 @@ for (const type of marketTypes) {
   const button = document.createElement("button");
   button.type = "button";
   button.innerHTML = sn[type];
-  button.append(name);
+  button.dataset.type=String(type);
+  button.append(name, document.createElement("b"));
   button.setAttribute("aria-label", name + " - no confirmed marker in view");
   categoryBoxes.append(button);
 }
+const latestActions = new Map();
+export function setOfficialActions(actions) {
+  latestActions.clear();
+  const counts = new Map();
+  for (const action of actions) {
+    const name = action.action;
+    counts.set(name, (counts.get(name) || 0) + 1);
+    if (!latestActions.has(name) || latestActions.get(name).time < action.time) latestActions.set(name, action);
+  }
+  for (const button of categoryBoxes.children) {
+    const name = eventLabels[Number(button.dataset.type)], key = name.toLowerCase();
+    const event = latestActions.get(key), count = counts.get(key) || 0;
+    button.querySelector("b").textContent = String(count);
+    button.dataset.count = String(count);
+    const label = event ? name + " \u00b7 " + count + " in recent finalized activity \u00b7 latest " + new Date(event.time).toLocaleString() : name + " \u00b7 no recent finalized actions";
+    button.setAttribute("aria-label",label);
+    button.title = label;
+  }
+}
+categoryBoxes.addEventListener("click", event => {
+  const button = event.target.closest("button[data-type]");
+  const action = button && latestActions.get(eventLabels[Number(button.dataset.type)].toLowerCase());
+  if (!action) return;
+  const timestamp = Math.floor(action.time / 1000 / E);
+  const bucket = zt(timestamp);
+  if (bucket < 0 || !Number.isFinite(u)) {
+    if (/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(action.hash)) window.open("https://solscan.io/tx/"+action.hash,"_blank","noopener");
+    return;
+  }
+  Jt();
+  N = null;
+  Oe = false;
+  w = x = Math.min(f-1, bucket + Math.floor(xt()/u/2));
+  L = timestamp;
+  markerSignature = "";
+});
 const detail = c("eventDetail");
 const markerRecords = new Map();
 const plottedEvents = new Map();
@@ -523,7 +560,8 @@ function renderEvents(first, last, xAt, volumeHeight) {
       markerRecords.delete(key);
     }
   }
-  if (officialMarket && !visible.size) {
+  lane.classList.toggle("has-window-events", visible.size > 0);
+  if (officialMarket) {
     if (!categoryBoxes.isConnected) lane.append(categoryBoxes);
   } else if (categoryBoxes.isConnected) {
     if (categoryBoxes.contains(activeMarker)) hideMarker();
@@ -877,7 +915,7 @@ function En() {
 var it = () => {
   L = -1;
 };
-ht.addEventListener("click", it);
+ht.addEventListener("click", () => { it(); if (officialMarket) qt(); });
 var Tt = () => {
   ((oe = Fe = -1), Oe && qt());
 };

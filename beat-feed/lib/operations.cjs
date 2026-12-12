@@ -4,7 +4,7 @@ const identity = require("../authority.json");
 
 const key = crypto.createPublicKey({ format: "der", type: "spki",
   key: Buffer.concat([Buffer.from("302a300506032b6570032100","hex"), new PublicKey(identity.authority).toBuffer()]) });
-const states = ["waiting_fees","waiting_market","waiting_fee_payer","waiting_confirmation","review_required","awaiting_mint","checked","submitted","idle"];
+const states = ["waiting_fees","waiting_market","waiting_fee_payer","waiting_confirmation","review_required","awaiting_mint","checked","submitted","idle","budget_limit"];
 module.exports = async function operations(req, res, redis) {
   if (req.query.action === "execution" && req.method === "GET") {
     const latest = JSON.parse(await redis("GET","hz:executor:latest") || "null");
@@ -22,6 +22,8 @@ module.exports = async function operations(req, res, redis) {
         ![body.mmLamports,body.reserveLamports].every(n=>/^\d{1,20}$/.test(n))) return res.status(400).end();
     const status = {checkedAt:Date.now(), registered:body.registered,verified:body.verified,errors:body.errors,
       projectsState:body.projectsState,buyback:body.buyback,mmLamports:body.mmLamports,reserveLamports:body.reserveLamports};
+    if(Number.isSafeInteger(body.nextCheckAt)&&Math.abs(body.nextCheckAt-status.checkedAt)<120000)
+      status.nextCheckAt=body.nextCheckAt;
     if(Number.isSafeInteger(body.projectsCheckedAt)&&body.projectsCheckedAt>0&&body.projectsCheckedAt<=status.checkedAt+90000)
       status.projectsCheckedAt=body.projectsCheckedAt;
     const receipts=body.receipts || [];

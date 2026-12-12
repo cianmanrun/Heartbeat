@@ -84,6 +84,9 @@ body[data-preview] #cv { top:90px; height:calc(100% - 90px); }
 #chartEvents button { position:absolute; top:1px; height:24px; display:flex; align-items:center; justify-content:center; gap:3px; pointer-events:auto; cursor:pointer; color:var(--fg); background:var(--bg); border:1px solid var(--hair); border-radius:4px; font:10px var(--mono); }
 #chartEvents .operation-categories { display:flex; align-items:center; gap:4px; padding:1px 4px; }
 #chartEvents .operation-categories button { position:static; padding:0 6px; color:var(--muted); }
+#chartEvents.has-window-events .operation-categories { transform:translateY(-28px); }
+#chartEvents .operation-categories button:not([data-count="0"]) { color:var(--fg); }
+#chartEvents .operation-categories b { font-weight:500; font-variant-numeric:tabular-nums; }
 #chartEvents .operation-categories .event-icon { color:inherit; }
 #chartEvents button:hover, #chartEvents button:focus-visible { border-color:var(--muted); }
 .event-icon { width:12px; height:12px; flex:none; }

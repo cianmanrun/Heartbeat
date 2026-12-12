@@ -162,6 +162,7 @@ async function metrics(rpc,redis,mint){
   const job=JSON.parse(status||"null");
   return {mint:id,coin,fees,
     feesScope,checkedAt:job?.officialMint===id?job.checkedAt:null,volume:mm.complete?mm.sum:null,actions:mm.actions,
+    nextCheckAt:job?.officialMint===id?job.nextCheckAt??null:null,
     mmState:job?.officialMint===id&&Date.now()-job.checkedAt<900000?job.officialState:null};
 }
 module.exports.initialSnapshot=async function initialSnapshot(rpc,redis,mint){

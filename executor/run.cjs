@@ -138,6 +138,8 @@ async function main() {
     try {status.officialState=await require("./official-mm.cjs").runOfficial(rpc,mm,new PublicKey(approved),mmBalance,guard);}
     catch {status.officialState="review_required";status.errors++;}
   }
+  const nextCheckAt=Number(process.env.HERTZ_NEXT_CHECK_MS);
+  if(Number.isSafeInteger(nextCheckAt))status.nextCheckAt=nextCheckAt;
   status.receipts=readReceipts().filter(r=>!r.failed).slice(-5).reverse().map(({signature,kind,mint,slot})=>({signature,kind,mint,slot}));
   await request("operator",{op:"status",...status},mm);
   if(full){
