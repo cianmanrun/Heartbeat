@@ -1,3 +1,4 @@
+import { recordQuote, drawQuotes } from "./quote-chart.js";
 function Ht(e, t) {
   let n = e - t * 1e3;
   return n >= -1e3 && n <= 3e3 ? e : t * 1e3;
@@ -297,6 +298,20 @@ function Qt() {
     (j = M.clientHeight),
     (M.width = Math.round(ne * Je)),
     (M.height = Math.round(j * Je)));
+  if (!f) paintQuotes();
+}
+function paintQuotes() {
+  i.setTransform(Je, 0, 0, Je, 0, 0);
+  i.clearRect(0, 0, ne, j);
+  drawQuotes(i, ne, j);
+}
+export function showCurveQuote(point) {
+  recordQuote(point);
+  if (!f) {
+    paintQuotes();
+    M.dataset.quoteSlot = String(point.slot);
+    M.setAttribute("aria-label", "Bonding curve quote: " + (point.price * 1e9).toFixed(3) + " nSOL per token");
+  }
 }
 new ResizeObserver(Qt).observe(M);
 Qt();
@@ -758,6 +773,10 @@ export function loadTrades(trades) {
   if (!drawing && trades.length) {
     requestAnimationFrame(on);
     drawing = true;
+  }
+  if (trades.length) {
+    delete M.dataset.quoteSlot;
+    M.setAttribute("aria-label", Le + "/" + Ye + " trade candles");
   }
   l = 0;
   H = 0;

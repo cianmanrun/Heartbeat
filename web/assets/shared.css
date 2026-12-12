@@ -56,3 +56,12 @@ body[data-preview] #cv { top:90px; height:calc(100% - 90px); }
 .test-address { overflow-wrap:anywhere; max-width:100%; }
 .test-address code { font:inherit; }
 .test-actions { display:flex; flex-wrap:wrap; gap:6px 16px; }
+
+@media (min-width:981px) {
+  .market-overview .stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:18px; }
+  .market-overview .stats .stat { min-width:0; }
+}
+@media (max-width:680px) {
+  .dashboard .main { grid-template-rows:minmax(300px,1fr) 168px; }
+  .dashboard .chart { min-height:300px; }
+}
