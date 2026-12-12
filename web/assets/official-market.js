@@ -1,4 +1,4 @@
-import {officialRows,setOfficialActions} from "./candles.js?v=mmwindow2";
+import {officialRows,setOfficialActions} from "./candles.js?v=confirmedflow1";
 const api="https://hertzline-market-feed.vercel.app/api/creator";
 const el=id=>document.getElementById(id);
 function value(id,n,digits){
@@ -48,8 +48,8 @@ export function start(mint,initial){
     if(!Array.isArray(actions))return;
     const key=JSON.stringify([coin.decimals,coin.symbol,actions]);
     if(key===previousActions)return;
+    setOfficialActions(actions,Boolean(previousActions));
     previousActions=key;
-    setOfficialActions(actions);
     const rows=[];
     for(const action of actions){
       if(!/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(action.hash))continue;

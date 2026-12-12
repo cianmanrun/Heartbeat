@@ -18,13 +18,13 @@ Each scan values the strategy's finalized, acquired inventory at the current res
 
 | Action | Trigger and size |
 | --- | --- |
-| Buy | Below 30% inventory, buy toward 45%. Set aside 1% of the purchased tokens for a later burn. The first acquisition uses Buy. |
-| Support | With existing inventory below 15%, buy toward 45% and burn 2% of the purchase in the same transaction. |
-| Step | Above 60% through 75%, sell toward 50%. |
-| Return | Above 75%, sell toward 50%. SOL settles back to the MM. |
+| Buy | After an eligible external sale, buy toward 45% if below target. Set aside 1% of the purchased tokens for a later burn. The first acquisition uses Buy. |
+| Support | After an eligible external sale, with existing inventory below 15%, buy toward 45% and burn 2% of the purchase in the same transaction. |
+| Step | After an eligible external buy, above 50% through 75%, sell toward 50%. |
+| Return | After an eligible external buy, above 75%, sell toward 50%. SOL settles back to the MM. |
 | Burn | Burn accumulated tokens once their indicative value reaches 0.0001 SOL. Validate both the token account and the mint supply decrease. |
 
-A swap uses the smallest of the allocation gap, 0.03 SOL and 0.25% of the quoted market's SOL depth. A purchase is also limited by available cash, a sale by inventory outside the burn allocation. Swaps below 0.005 SOL are skipped. The bonding curve uses virtual SOL depth, PumpSwap uses the smaller of real and effective SOL depth. Each executable quote allows 0.5% slippage. Burn valuation, swaps and funded project operations share the rolling 0.12 SOL and 12-transaction daily limits. Fees and account rent are accounted separately. A failed settlement simulation or mismatched mint prevents submission. Between the allocation thresholds, a scan may burn accumulated tokens or remain idle.
+A swap requires the latest finalized, directly signed swap on the canonical PumpSwap pool to have moved at least 1% of its prior wrapped SOL reserve. Both vaults must still match before submission and the source signature must be less than 90 seconds old. Transactions signed by the operator, reserve, known execution wallets or coin creator are excluded. The worker persists the source signature alongside the response, including across restarts. A swap uses the smallest of 10% of the external reserve movement, the allocation gap, 0.03 SOL and 0.25% of the quoted market's SOL depth. A purchase is also limited by available cash, a sale by inventory outside the burn allocation. Swaps below 0.005 SOL are skipped. The bonding curve uses virtual SOL depth, PumpSwap uses the smaller of real and effective SOL depth. Each executable quote allows 0.5% slippage. Burn valuation, swaps and funded project operations share the rolling 0.12 SOL and 12-transaction daily limits. Fees and account rent are accounted separately. A failed settlement simulation or mismatched mint prevents submission. The independent burn allocation can settle even without a qualifying external swap.
 
 ### Reference transactions
 

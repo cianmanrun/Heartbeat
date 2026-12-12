@@ -74,18 +74,18 @@
     </section>
     <section class="way" id="actions">
       <h2>Official wallet rules</h2>
-      <p>The executor is scheduled to check the official HERTZLINE market every minute. An in-progress scan or pending transaction can delay the next action. Inventory share is the SOL value of the wallet's tracked tokens divided by that value plus available trading SOL.</p>
+      <p>The executor is scheduled to check the official HERTZLINE market every minute. An in-progress scan or pending transaction can delay the next action. For swaps, the executor checks the latest finalized direct swap in the canonical HERTZLINE/SOL PumpSwap pool. A qualifying external swap must move at least 1% of the prior SOL reserve. The signal lasts 90 seconds and both vault balances must still match at submission. Known project signers, previously used signals and ambiguous transactions are excluded. Inventory share is the SOL value of the wallet's tracked tokens divided by that value plus available trading SOL.</p>
       <table aria-label="Official wallet actions">
         <thead><tr><th scope="col">Action</th><th scope="col">When it can execute</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Buy</th><td>Below 30% inventory, buy toward 45%. A regular buy sets aside 1% of the purchased tokens for a later burn.</td></tr>
-          <tr><th scope="row">Support</th><td>With an existing position below 15%, buy toward 45% and burn 2% of that purchase in the same transaction.</td></tr>
-          <tr><th scope="row">Step</th><td>Above 60% and up to 75%, sell toward 50% inventory.</td></tr>
-          <tr><th scope="row">Return</th><td>Above 75%, sell toward 50%. The proceeds of either sale return to the MM wallet.</td></tr>
+          <tr><th scope="row">Buy</th><td>After an external sale drains SOL, buy toward 45% inventory if below target. A regular buy sets aside 1% of the purchased tokens for a later burn.</td></tr>
+          <tr><th scope="row">Support</th><td>After a qualifying external sale, with an existing position below 15%, buy toward 45% and burn 2% of that purchase in the same transaction.</td></tr>
+          <tr><th scope="row">Step</th><td>After an external buy adds SOL, sell toward 50% inventory when above 50% and at or below 75%.</td></tr>
+          <tr><th scope="row">Return</th><td>After a qualifying external buy, sell toward 50% when inventory exceeds 75%. The proceeds of either sale return to the MM wallet.</td></tr>
           <tr><th scope="row">Burn</th><td>Tokens set aside from buys become eligible for burning once their estimated value reaches 0.0001 SOL.</td></tr>
         </tbody>
       </table>
-      <p>The wallet keeps 0.02 SOL for costs. Each swap must reach 0.005 SOL and is capped at the smaller of 0.03 SOL or 0.25% of measured SOL depth, with 0.5% slippage tolerance. The executor shares a rolling 24-hour budget of 0.12 SOL and 12 transactions across projects and the official market. A scan can finish without a trade.</p>
+      <p>The wallet keeps 0.02 SOL for costs. A response can cover at most 10% of the external reserve change. Each swap must reach 0.005 SOL and is capped at the smaller of 0.03 SOL or 0.25% of measured SOL depth, with 0.5% slippage tolerance. The executor shares a rolling 24-hour budget of 0.12 SOL and 12 transactions across projects and the official market. A scan can finish without a trade.</p>
     </section>
     <section class="way" id="markets">
       <h2>Read a project's market</h2>

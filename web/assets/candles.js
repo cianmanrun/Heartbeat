@@ -388,7 +388,8 @@ for (const type of marketTypes) {
   categoryBoxes.append(button);
 }
 const latestActions = new Map();
-export function setOfficialActions(actions) {
+export function setOfficialActions(actions, highlight=false) {
+  const previous=new Map(latestActions);
   latestActions.clear();
   const counts = new Map();
   for (const action of actions) {
@@ -404,6 +405,10 @@ export function setOfficialActions(actions) {
     const label = event ? name + " \u00b7 " + count + " in recent finalized activity \u00b7 latest " + new Date(event.time).toLocaleString() : name + " \u00b7 no recent finalized actions";
     button.setAttribute("aria-label",label);
     button.title = label;
+    const prior=previous.get(key);
+    if(highlight && event && (!prior || event.time>=prior.time && event.hash!==prior.hash) && !motionPreference.matches){
+      button.animate([{backgroundColor:"var(--fg)",color:"var(--bg)"},{}],{duration:850,easing:"ease-out"});
+    }
   }
 }
 categoryBoxes.addEventListener("click", event => {

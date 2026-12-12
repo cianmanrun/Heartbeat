@@ -44,7 +44,7 @@ async function market(rpc,mint,user){
   if(base<=0n||depth<=0n)throw Error("Empty market");
   return {s,token,mint,user,base,effective,depth,ata:s.userBaseTokenAccount,tokenProgram:mi.owner,inventory:amount(s.userBaseAccountInfo)};
 }
-function choose(m,cash,earmarked){
+function choose(m,cash,earmarked,signal){
   const {inventory,base,effective,depth}=m;
   const value=inventory*effective/base;
   const available=min(book,cash>keep?cash-keep:0n);
@@ -54,10 +54,12 @@ function choose(m,cash,earmarked){
     const rawAmount=min(earmarked,cap*base/effective);
     if(rawAmount>0n)return {action:"burn",amount:rawAmount};
   }
-  const below=value*100n<total*30n,above=value*100n>total*60n;
+  if(!signal)return null;
+  const below=signal.drained && value*100n<total*45n;
+  const above=!signal.drained && value*100n>total*50n;
   if(!below&&!above)return null;
   const gap=below?total*45n/100n-value:value-total*50n/100n;
-  const size=min(gap,cap,depth/400n,below?available:cap);
+  const size=min(gap,signal.displacement/10n,cap,depth/400n,below?available:cap);
   if(size<floor)return null;
   if(below)return {action:inventory>0n&&value*100n<total*15n?"support":"buy",amount:size};
   const free=inventory>earmarked?inventory-earmarked:0n;
@@ -116,13 +118,22 @@ async function runOfficial(rpc,mm,mint,cash,guard){
   const day=usage();
   if(day.count>=12||day.used>=Number(book))return "budget_limit";
   const m=await market(rpc,mint,mm.publicKey);if(!m)return "waiting_market";
-  const receipts=readReceipts().filter(r=>!r.failed&&r.mint===mint.toBase58()&&r.kind.startsWith("official_"));
+  const history=readReceipts();
+  const receipts=history.filter(r=>!r.failed&&r.mint===mint.toBase58()&&r.kind.startsWith("official_"));
   const accrued=receipts.reduce((sum,r)=>sum+BigInt(r.burnLedger||0),0n);
   const owned=receipts.reduce((sum,r)=>sum+BigInt(r.tokenDelta||0),0n);
   m.inventory=min(m.inventory,owned);
-  const choice=choose(m,BigInt(cash),accrued);
+  let choice=choose(m,BigInt(cash),accrued);
+  let signal=null;
+  const flow=require("./external-flow.cjs");
+  if(!choice){
+    signal=await flow.latestSignal(rpc,m,history);
+    choice=choose(m,BigInt(cash),accrued,signal);
+  }
   if(!choice)return "idle";
   const order=await plan(m,choice.action,choice.amount);
-  return submit(rpc,mm,{...order,guard});
+  if(!signal)return submit(rpc,mm,{...order,guard});
+  return submit(rpc,mm,{...order,guard,sourceSignature:signal.signature,
+    checkSignal:()=>flow.stillCurrent(rpc,m,signal)});
 }
 module.exports={market,choose,plan,runOfficial};

@@ -27,11 +27,11 @@ async function reconcile(rpc,approvedMint) {
     return status.err ? "review_required" : "checked";
   }
   if (!status && await rpc.getBlockHeight("finalized")>p.lastValidBlockHeight) return "review_required";
-  if (!status && (!(p.kind.startsWith("official_")||p.kind==="buyback_burn")||p.mint===approvedMint))
+  if (!status && !p.sourceSignature && (!(p.kind.startsWith("official_")||p.kind==="buyback_burn")||p.mint===approvedMint))
     await rpc.sendRawTransaction(Buffer.from(p.wire,"base64"),{maxRetries:1,preflightCommitment:"confirmed"});
   return "waiting_confirmation";
 }
-async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,owner=null,officialDebit=0,burnLedger="0",tokenDelta="0",guard}) {
+async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,owner=null,officialDebit=0,burnLedger="0",tokenDelta="0",guard,sourceSignature,checkSignal}) {
   if (fs.existsSync(pending)) throw Error("Outstanding transaction");
   const day=usage();
   if (day.count>=12 || day.used+budget>120000000) return "budget_limit";
@@ -58,9 +58,10 @@ async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,
   if (before.value[0].lamports-value.accounts[0].lamports>fee+3000000+officialDebit) throw Error("Fee payer debit exceeded");
   checks.forEach((c,i)=>{if (!c.ok(before.value[i+1],value.accounts[i+1])) throw Error("Simulated settlement mismatch");});
   if(guard&&!await guard())throw Error("Official mint changed");
+  if(checkSignal && !await checkSignal())return "idle";
   const signature=bs58.encode(tx.signatures[0]);
   const tmp=pending+".new";
-  fs.writeFileSync(tmp,JSON.stringify({signature,lastValidBlockHeight,kind,mint:mint.toBase58(),owner,budget,burnLedger,tokenDelta,wire:bytes.toString("base64")}),{flush:true});
+  fs.writeFileSync(tmp,JSON.stringify({signature,sourceSignature,lastValidBlockHeight,kind,mint:mint.toBase58(),owner,budget,burnLedger,tokenDelta,wire:bytes.toString("base64")}),{flush:true});
   fs.renameSync(tmp,pending);
   const sent=await rpc.sendRawTransaction(bytes,{maxRetries:1,preflightCommitment:"confirmed",minContextSlot:before.context.slot});
   if (sent!==signature) throw Error("Unexpected transaction signature");

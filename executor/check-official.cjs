@@ -21,7 +21,10 @@ async function check(){
   for(const [holding,cash,earmark,action] of [[0n,90000000n,0n,"buy"],[5000000n,120000000n,0n,"support"],
     [66000000n,54000000n,0n,"step"],[81000000n,39000000n,0n,"return"],[30000000n,50000000n,300000n,"burn"],
     [40000000n,65000000n,0n,undefined],[0n,20000000n,0n,undefined]]){
-    assert.equal(choose({...unit,inventory:holding},cash,earmark)?.action,action);
+    const m={...unit,inventory:holding};
+    assert.equal(choose(m,cash,earmark)?.action,action==="burn"?"burn":undefined);
+    const signal={drained:action==="buy"||action==="support",displacement:500000000n};
+    assert.equal(choose(m,cash,earmark,signal)?.action,action);
   }
   const lookup=(await Promise.all(tables.map(async k=>(await rpc.getAddressLookupTable(new PublicKey(k))).value))).filter(t=>t?.isActive());
   for(const addr of ["ELaBaMa6HrG95hhS1RMCuy1UntXmq6q9GDsUkWicf1iX","3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump"]){
