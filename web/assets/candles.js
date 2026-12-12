@@ -148,16 +148,15 @@ function Mt(e, t) {
       (Se = S(Se, y))),
       (r = f++),
       (U[r] = n));
-    let a = r ? K[r - 1] : o;
-    ((ze[r] = a),
-      (Z[r] = a > o ? a : o),
-      (ee[r] = a < o ? a : o),
+    ((ze[r] = o),
+      (Z[r] = o),
+      (ee[r] = o),
       (Ae[r] = 0),
       (me[r] = 0),
       (Ge[r] = 0),
       (qe[r] = e),
       t &&
-        ((G = a),
+        ((G = o),
         !ie &&
           w < r &&
           w >= r - 1 - 1e-6 &&
@@ -789,7 +788,7 @@ export function addTrades(trades) {
   for (const trade of trades) record(trade, true);
   M.dataset.trades = String(l);
 }
-requestAnimationFrame(on);
+if (document.body.dataset.mint) requestAnimationFrame(on);
 
 en.addEventListener("click", (event) => {
   const hash = event.target.closest(".r")?.dataset.signature;
