@@ -132,5 +132,8 @@ async function refresh() {
   } finally { fetching=false; }
 }
 window.addEventListener("pagehide",()=>{paused=true;clearTimeout(retry);disconnect();});
-window.addEventListener("pageshow",e=>{if(e.persisted){paused=false;refresh();}});
-refresh();
+window.addEventListener("pageshow",e=>{if(e.persisted&&!document.body.classList.contains("official-live"))setReferenceActive(true);});
+export function setReferenceActive(active){
+  paused=!active;
+  if(paused){clearTimeout(retry);disconnect();}else if(!loaded||!socket)refresh();
+}

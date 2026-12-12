@@ -13,18 +13,19 @@ async function list(req,res,redis) {
   res.setHeader("Cache-Control","public, s-maxage=5, stale-while-revalidate=10");
   return res.json({coins:rows.filter(Boolean).map(JSON.parse),next:ids.length>pageSize?offset+pageSize:null});
 }
-async function observe(rpc,redis,mint) {
-  const id=mint.toBase58(), key="hz:coin:"+id;
+async function observe(rpc,redis,mint,official=false) {
+  const id=mint.toBase58(), key=(official?"hz:official:market:":"hz:coin:")+id;
   const previous=JSON.parse(await redis("GET",key)||"null");
   if(previous && Date.now()-previous.observedAt<12000) return true;
   const site=await redis("GET","hz:mint:"+id);
-  const record=site ? JSON.parse(site) : JSON.parse(await redis("GET","hz:direct-project:"+id)||"null");
+  const record=official ? {address:identity.authority} : site ? JSON.parse(site) : JSON.parse(await redis("GET","hz:direct-project:"+id)||"null");
   if(!record) return false;
   const wallet=new PublicKey(record.address);
   const {value,context}=await rpc.getMultipleAccountsInfoAndContext([...ruleAddresses(mint),wallet],"confirmed");
   if(!value[0]) return false;
-  verifyMarket(value,mint);
-  if(site) verifyLock(value[2],mint,wallet,new PublicKey(identity.buybackReserve));
+  if(!official)verifyMarket(value,mint);
+  if(official){if(!await require("./official.cjs").validate(rpc,mint))return false;}
+  else if(site) verifyLock(value[2],mint,wallet,new PublicKey(identity.buybackReserve));
   else {
     if(!value[2]?.owner.equals(PUMP_FEE_PROGRAM_ID)) throw Error("Invalid fee program");
     const c=PUMP_SDK.decodeSharingConfig(value[2]);
@@ -48,9 +49,9 @@ async function observe(rpc,redis,mint) {
     }
   }
   const cap=base>0n&&quote>0n?Number(quote*token.supply/base)/1e9:null;
-  const row={mint:id,name:String(meta.name||fields.name||id.slice(0,8)).slice(0,64),symbol:String(meta.symbol||fields.symbol||"").slice(0,16),
+  const row={mint:id,name:String(meta.name||fields.name||(official?"Hertzline":id.slice(0,8))).slice(0,64),symbol:String(meta.symbol||fields.symbol||(official?"HERTZ":"")).slice(0,16),
     supply:token.supply.toString(),initialSupply:curve.tokenTotalSupply.toString(),decimals:token.decimals,
-    image:fields.image||null,wallet:record.address,route:site?"Hertzline launch":"Verified self-launch",venue,cap,walletSol:(value[3]?.lamports||0)/1e9,slot:context.slot};
+    image:fields.image||null,wallet:record.address,route:official?"Official market":site?"Hertzline launch":"Verified self-launch",venue,cap,walletSol:(value[3]?.lamports||0)/1e9,slot:context.slot};
   // Serialize concurrent observations in Redis. Keep the original listing date and measured data only.
   const lua=`local old=redis.call('GET',KEYS[1])
 local row=cjson.decode(ARGV[1]); local now=tonumber(ARGV[2])
@@ -62,8 +63,8 @@ end
 row.observedAt=now
 if row.cap~=cjson.null then table.insert(points,{now,row.cap}) end
 while #points>144 do table.remove(points,1) end
-row.points=points;redis.call('SET',KEYS[1],cjson.encode(row));redis.call('ZADD',KEYS[2],'NX',row.listedAt,row.mint);return 1`;
-  await redis("EVAL",lua,2,key,"hz:coins",JSON.stringify(row),Date.now());
+row.points=points;redis.call('SET',KEYS[1],cjson.encode(row));if ARGV[3]=='list' then redis.call('ZADD',KEYS[2],'NX',row.listedAt,row.mint) end;return 1`;
+  await redis("EVAL",lua,2,key,"hz:coins",JSON.stringify(row),Date.now(),official?"official":"list");
   return true;
 }
 module.exports={list,observe};

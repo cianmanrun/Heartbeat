@@ -74,9 +74,14 @@ async function load(rpc,row,redis) {
 module.exports=async function terminal(req,res,redis) {
   const id=req.query.mint;
   if(typeof id!=="string"||!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(id))return res.status(400).json({error:"Invalid mint"});
-  const row=JSON.parse(await redis("GET","hz:coin:"+id)||"null");
-  if(!row)return res.status(404).json({error:"Launch not found"});
   const rpc=new Connection(process.env.SOLANA_RPC_URL,{commitment:"confirmed",disableRetryOnRateLimit:true});
+  const official=req.query.official==="1";
+  if(official){
+    if((await require("./official.cjs").read(redis)).officialMint!==id)return res.status(404).json({error:"Official mint mismatch"});
+    await require("./coins.cjs").observe(rpc,redis,new PublicKey(id),true);
+  }
+  const row=JSON.parse(await redis("GET",(official?"hz:official:market:":"hz:coin:")+id)||"null");
+  if(!row)return res.status(404).json({error:"Launch not found"});
   let market;
   try{market=await load(rpc,row,redis);}catch{market={trades:null,events:[]};}
   res.setHeader("Cache-Control","public, s-maxage=15, stale-while-revalidate=20");

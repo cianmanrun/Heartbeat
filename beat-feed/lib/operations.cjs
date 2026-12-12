@@ -15,6 +15,7 @@ module.exports = async function operations(req, res, redis) {
       !crypto.verify(null,Buffer.from("Hertzline executor v1\n"+JSON.stringify(body)),key,Buffer.from(req.headers["x-hertz-signature"] || "","base64"))) {
     return res.status(403).json({error:"Operator signature required."});
   }
+  if (body.op==="publish-official-ca") return require("./official.cjs").publish(res,body,redis);
   if (body.op === "status") {
     if (!states.includes(body.buyback) || !states.includes(body.projectsState) ||
         ![body.registered,body.verified,body.errors].every(n=>Number.isSafeInteger(n)&&n>=0) ||

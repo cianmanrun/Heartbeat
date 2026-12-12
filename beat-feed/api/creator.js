@@ -150,6 +150,12 @@ module.exports = async function handler(req,res) {
   if(req.method==="OPTIONS")return res.status(204).end();
   try {
     const action=req.query.action;
+    if(action==="official-ca" && req.method==="GET"){
+      const config=await require("../lib/official.cjs").read(redis);
+      res.setHeader("Cache-Control","public, max-age=0, must-revalidate");
+      res.setHeader("Vercel-CDN-Cache-Control","public, s-maxage=1, must-revalidate");
+      return res.json(config);
+    }
     if(action==="terminal" && req.method==="GET") return await require("../lib/terminal.cjs")(req,res,redis);
     if (action==="coins" && req.method==="GET") return await require("../lib/coins.cjs").list(req,res,redis);
     if (action==="execution" || action==="operator") return await require("../lib/operations.cjs")(req,res,redis);
@@ -176,9 +182,12 @@ module.exports = async function handler(req,res) {
       const {context,value}=await rpc.getBalanceAndContext(address,"confirmed");
       res.setHeader("Cache-Control","public, s-maxage=20, stale-while-revalidate=40");
       return res.json({address:address.toBase58(),lamports:String(value),slot:context.slot,
-        officialMint:env.HERTZ_MINT || null});
+        officialMint:(await require("../lib/official.cjs").read(redis)).officialMint});
     }
-    if (action==="info" && req.method==="GET") return res.json({open:!missing(), buybackReserve:identity.buybackReserve, buybackMint:env.HERTZ_MINT || null, buybackState:env.HERTZ_MINT ? "awaiting_verified_market" : "reserve_only"});
+    if (action==="info" && req.method==="GET") {
+      const {officialMint}=await require("../lib/official.cjs").read(redis);
+      return res.json({open:!missing(),buybackReserve:identity.buybackReserve,buybackMint:officialMint,buybackState:officialMint?"awaiting_verified_market":"reserve_only"});
+    }
     if (req.headers.origin && req.headers.origin!==allowedOrigin) fail("Invalid origin.",403);
     if (action==="wallet" && req.method==="POST") {
       await rate("wallet:"+String(req.headers["x-vercel-forwarded-for"] || req.socket.remoteAddress),20);

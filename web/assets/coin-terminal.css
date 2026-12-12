@@ -24,3 +24,6 @@
 #markerInfo {position:fixed;z-index:4;bottom:52px;left:var(--pad);max-width:min(380px,calc(100vw - 36px));max-height:30vh;overflow:auto;border:1px solid var(--hair);border-radius:4px;background:var(--bg);color:var(--fg);padding:8px 12px;font:12px/1.5 var(--mono);}
 #markerInfo a {display:block;text-decoration:underline;}
 @media(max-width:680px){#markerInfo {bottom:95px;}}
+
+body.coin-terminal.embedded-market{grid-template-rows:auto minmax(0,1fr) auto;}
+.embedded-market>header,.embedded-market>#veil{display:none;}

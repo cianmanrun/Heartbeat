@@ -1,5 +1,7 @@
 import {drawMarkers} from "./coin-markers.js";
 const id=new URLSearchParams(location.search).get("mint")||"";
+const official=new URLSearchParams(location.search).get("official")==="1";
+if(official&&window.parent!==window){document.body.classList.add("embedded-market");document.querySelector(".coin-links a:last-child").target="_top";}
 const valid=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(id);
 const $=id=>document.getElementById(id);
 const fmt=(v,n=3)=>v==null||!Number.isFinite(v)?"—":v.toLocaleString("en-US",{maximumFractionDigits:n});
@@ -93,7 +95,7 @@ function render(){
 async function update(){
   if(!valid){message("Invalid token mint");return;}if(busy)return;busy=true;
   try{
-    const res=await fetch("https://hertzline-market-feed.vercel.app/api/creator?action=terminal&mint="+id,{signal:AbortSignal.timeout(25000)});
+    const res=await fetch("https://hertzline-market-feed.vercel.app/api/creator?action=terminal&mint="+id+(official?"&official=1":""),{signal:AbortSignal.timeout(25000)});
     if(res.status===404){message("Launch not found");return;}if(!res.ok)throw Error();
     const data=await res.json();if(data.coin.mint!==id)throw Error();
     coin=data.coin;trades=data.trades;operations=data.events||[];render();

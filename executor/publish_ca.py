@@ -1,0 +1,37 @@
+"""Publish the public mint using the local Windows signer and a compare-and-set revision."""
+import base64
+import json
+import os
+import sys
+import time
+from pathlib import Path
+import requests
+import win32crypt
+from solders.keypair import Keypair
+
+def main():
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: publish_ca.py <official mint or TBA>")
+    mint = None if sys.argv[1].upper() == "TBA" else sys.argv[1]
+    session = requests.Session()
+    session.trust_env = False
+    session.proxies = {"https": "http://127.0.0.1:7897"}
+    api = "https://hertzline-market-feed.vercel.app/api/creator"
+    current = session.get(api, params={"action":"official-ca","t":time.time_ns()},timeout=15)
+    current.raise_for_status()
+    revision = current.json()["revision"]
+    body = {"op":"publish-official-ca","mint":mint,"expectedRevision":revision,"time":int(time.time()*1000)}
+    wire = json.dumps(body,separators=(",",":")).encode()
+    custody = Path(os.environ["LOCALAPPDATA"])/"Hertzline/custody/mm-wallet-v1.dpapi"
+    signer = Keypair.from_bytes(win32crypt.CryptUnprotectData(custody.read_bytes(),None,None,None,1)[1])
+    if str(signer.pubkey()) != "FoxHw7MnFHWQBDGwJTjvA2ea4xiWJCoQNYXHJnG3JerT":
+        raise SystemExit("Unexpected signer")
+    signature = signer.sign_message(b"Hertzline executor v1\n"+wire)
+    del signer
+    result = session.post(api+"?action=operator",headers={"Content-Type":"application/json",
+        "x-hertz-signature":base64.b64encode(bytes(signature)).decode()},data=wire,timeout=25)
+    if not result.ok:
+        raise SystemExit(f"Publication failed ({result.status_code}): "+result.text[:180])
+    print(result.text)
+if __name__ == "__main__":
+    main()
