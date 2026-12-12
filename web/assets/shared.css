@@ -91,6 +91,11 @@ body[data-preview] #cv { top:90px; height:calc(100% - 90px); }
   .dashboard .legend span:nth-child(n+4):not([hidden]) { display:inline-flex; }
 }
 
+#plotEvents { position:absolute; inset:0; pointer-events:none; }
+.plot-event { position:absolute; width:16px; height:16px; padding:0; display:grid; place-items:center; color:var(--fg); border:1px solid var(--faint); border-radius:50%; background:var(--bg); cursor:pointer; pointer-events:auto; }
+.plot-event .event-icon { width:10px; height:10px; }
+.plot-event.type-5 { border-color:var(--burn); }
+.plot-event:hover, .plot-event:focus-visible { z-index:1; outline:2px solid var(--fg); outline-offset:1px; }
 @media (max-width:680px) {
   .dashboard[data-preview] .main { grid-template-rows:minmax(400px,1fr) 168px; }
 }

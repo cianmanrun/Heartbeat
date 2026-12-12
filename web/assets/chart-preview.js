@@ -1,4 +1,4 @@
-import { units, loadTrades, addTrades } from "./candles.js?v=scale1";
+import { units, loadTrades, addTrades } from "./candles.js?v=plotpins1";
 
 const el = id => document.getElementById(id);
 document.body.dataset.preview = "true";

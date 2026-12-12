@@ -1,4 +1,4 @@
-import { loadTrades, addTrades, units } from "./candles.js?v=scale1";
+import { loadTrades, addTrades, units } from "./candles.js?v=plotpins1";
 const mint = document.body.dataset.mint;
 const symbol = "$HERTZ";
 const quote = "SOL";

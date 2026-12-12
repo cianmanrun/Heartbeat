@@ -6,9 +6,9 @@
 <link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
 <link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/index.css?v=terminal2"><link rel="stylesheet" href="/assets/shared.css?v=scale1">
+<link rel="stylesheet" href="/assets/index.css?v=terminal2"><link rel="stylesheet" href="/assets/shared.css?v=plotpins1">
 <script defer src="/assets/navigation.js"></script>
-<script type="module" src="/assets/terminal.js?v=scale1"></script>
+<script type="module" src="/assets/terminal.js?v=plotpins1"></script>
 </head><body class="dashboard" data-mint="{{officialMint}}">
 <!--header-->
 <section class="stats" aria-label="Live totals">
@@ -26,6 +26,7 @@
     <div class="tf" id="tf" role="group" aria-label="Chart interval"><button type="button" data-tf="1" aria-pressed="true">1s</button><button type="button" data-tf="5">5s</button><button type="button" data-tf="15">15s</button><button type="button" data-tf="30">30s</button><button type="button" data-tf="60">1m</button><button type="button" data-tf="180">3m</button><button type="button" data-tf="300">5m</button><button type="button" data-tf="900">15m</button><button type="button" data-tf="3600">1h</button><button type="button" data-tf="all">All</button></div>
     <div id="chartMessage" class="chart-empty"><strong>Loading Hertzline chart</strong><a id="previewLink" href="?view=chart-preview" hidden>Preview chart with recorded trades</a></div>
     <canvas id="cv" aria-label="Live market area chart"></canvas>
+    <div id="plotEvents" role="group" aria-label="Operations on the price curve"></div>
     <div id="chartEvents" role="group" aria-label="Chart events"></div><div id="eventDetail" hidden></div>
   </section>
   <aside class="feed" aria-label="Trades">

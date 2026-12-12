@@ -180,6 +180,8 @@ function Kt() {
     hideMarker();
     lane.replaceChildren();
     markerRecords.clear();
+    plottedEvents.clear();
+    plotLayer.replaceChildren();
   }
   ((ie = f * te < xt()),
     (_ = te),
@@ -312,7 +314,6 @@ function Qt() {
   ((Je = window.devicePixelRatio || 1),
     (ne = M.clientWidth),
     (j = M.clientHeight),
-    (Xt = ne < 500 ? 90 : 108),
     (M.width = Math.round(ne * Je)),
     (M.height = Math.round(j * Je)));
 }
@@ -361,35 +362,42 @@ const eventLabels = ["", "Step", "Support", "Return", "Buy", "Burn"];
 const lane = c("chartEvents");
 const detail = c("eventDetail");
 const markerRecords = new Map();
+const plottedEvents = new Map();
+const plotLayer = c("plotEvents");
 let markerSignature = "";
 let activeMarker = null;
 
 function showMarker(button) {
   activeMarker = button;
-  detail.textContent = button.getAttribute("aria-label");
+  const label = button.getAttribute("aria-label");
+  if (detail.textContent !== label) detail.textContent = label;
   detail.hidden = false;
-  const center = button.offsetLeft + button.offsetWidth / 2;
+  const chart = M.parentElement.getBoundingClientRect();
+  const box = button.getBoundingClientRect();
+  const center = box.left - chart.left + box.width / 2;
   detail.style.left = Math.max(4, Math.min(ne - detail.offsetWidth - 4, center - detail.offsetWidth / 2)) + "px";
+  const above = box.top - chart.top - detail.offsetHeight - 5;
+  detail.style.top = (above >= 0 ? above : box.bottom - chart.top + 5) + "px";
 }
 function hideMarker() {
   activeMarker = null;
   detail.hidden = true;
 }
-lane.addEventListener("pointerover", event => {
-  const button = event.target.closest("button");
-  if (button) showMarker(button);
-});
-lane.addEventListener("pointerleave", () => {
-  if (!lane.contains(document.activeElement)) hideMarker();
-});
-lane.addEventListener("focusin", event => showMarker(event.target));
-lane.addEventListener("focusout", hideMarker);
-lane.addEventListener("click", event => {
-  const button = event.target.closest("button");
-  if (button) showMarker(button);
-});
+for (const layer of [lane, plotLayer]) {
+  const inspect = event => {
+    const button = event.target.closest("button");
+    if (button) showMarker(button);
+  };
+  layer.addEventListener("pointerover", inspect);
+  layer.addEventListener("focusin", inspect);
+  layer.addEventListener("click", inspect);
+  layer.addEventListener("pointerleave", () => {
+    if (!layer.contains(document.activeElement)) hideMarker();
+  });
+  layer.addEventListener("focusout", hideMarker);
+}
 document.addEventListener("pointerdown", event => {
-  if (!lane.contains(event.target)) hideMarker();
+  if (!event.target.closest("#chartEvents, #plotEvents")) hideMarker();
 });
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") hideMarker();
@@ -398,16 +406,18 @@ document.addEventListener("keydown", event => {
 function renderEvents(first, last, xAt, volumeHeight) {
   const bottom = Math.round(volumeHeight + 24);
   lane.style.bottom = bottom + "px";
-  detail.style.bottom = (bottom + 27) + "px";
+
   const groupSize = Math.max(1, Math.ceil(52 / u));
   const signature = [first,last,Math.round(xAt(first)),Math.round(u * 1000),E,H,l,ne].join("/");
   if (signature === markerSignature) return;
   markerSignature = signature;
   const visible = new Set();
+  const visiblePins = new Set();
   for (let start = first; start <= last;) {
     const group = Math.floor(start / groupSize);
     const end = Math.min(last, (group + 1) * groupSize - 1);
     const counts = [0,0,0,0,0,0];
+    const lastBucket = [], lastRow = [];
     let firstTime = 0, lastTime = 0, left = 0, right = 0;
     for (let bucket = start; bucket <= end; bucket++) {
       const px = xAt(bucket);
@@ -420,7 +430,13 @@ function renderEvents(first, last, xAt, volumeHeight) {
         lastTime = D[row];
         right = px;
         counts[type]++;
-        if (dt(row) && !(k[row] & 2)) counts[5]++;
+        lastBucket[type] = bucket;
+        lastRow[type] = row;
+        if (dt(row) && !(k[row] & 2)) {
+          counts[5]++;
+          lastBucket[5] = bucket;
+          lastRow[5] = row;
+        }
       }
     }
     start = end + 1;
@@ -435,6 +451,25 @@ function renderEvents(first, last, xAt, volumeHeight) {
       markerRecords.set(key, button);
     }
     const types = [4,2,1,3,5].filter(type => counts[type]);
+    for (const type of types) {
+      const pinKey = key + "/" + type;
+      visiblePins.add(pinKey);
+      let pin = plottedEvents.get(pinKey);
+      if (!pin) {
+        const node = document.createElement("button");
+        node.type = "button";
+        node.innerHTML = !heartbeat && type === 3 ? sellIcon : sn[type];
+        node.className = "plot-event type-" + type;
+        plotLayer.append(node);
+        pin = { node, type };
+        plottedEvents.set(pinKey, pin);
+      }
+      pin.bucket = lastBucket[type];
+      const name = !heartbeat && type === 3 ? "Sell" : eventLabels[type];
+      let label = name + " at " + jt(D[lastRow[type]] / 1000);
+      if (counts[type] > 1) label += " \u00b7 " + counts[type] + " in this group";
+      pin.node.setAttribute("aria-label", label);
+    }
     const count = types.reduce((sum,type) => sum + counts[type], 0);
     const primary = counts[5] ? 5 : types.reduce((a,b) => counts[a] >= counts[b] ? a : b);
     const icon = !heartbeat && primary === 3 ? sellIcon : sn[primary];
@@ -462,6 +497,61 @@ function renderEvents(first, last, xAt, volumeHeight) {
       markerRecords.delete(key);
     }
   }
+  for (const [key, pin] of plottedEvents) {
+    if (!visiblePins.has(key)) {
+      if (activeMarker === pin.node) hideMarker();
+      pin.node.remove();
+      plottedEvents.delete(key);
+    }
+  }
+}
+
+function positionPlotEvents(xAt, yAt, top, bottom) {
+  const occupied = new Map();
+  const radius = 8;
+  i.save();
+  i.lineWidth = 1;
+  for (const pin of plottedEvents.values()) {
+    const x = Math.round(xAt(pin.bucket));
+    const y = Math.round(yAt(pin.bucket));
+    const column = Math.floor(x / 18);
+    const near = [-1, 0, 1].flatMap(offset => occupied.get(column + offset) || []);
+    const direction = pin.type === 1 || pin.type === 3 ? -1 : 1;
+    let center;
+    for (const distance of [17, 35, -17, -35, 53, -53, 71, -71]) {
+      const candidate = y + direction * distance;
+      if (candidate < top + radius || candidate > bottom - radius) continue;
+      if (near.some(other => Math.abs(x - other.x) < 17 && Math.abs(candidate - other.y) < 17)) continue;
+      center = candidate;
+      break;
+    }
+    if (pin.node.hidden !== (center === undefined)) pin.node.hidden = center === undefined;
+    if (pin.node.hidden) {
+      if (activeMarker === pin.node) hideMarker();
+      continue;
+    }
+    if (!occupied.has(column)) occupied.set(column, []);
+    occupied.get(column).push({ x, y: center });
+    if (pin.x !== x) {
+      pin.x = x;
+      pin.node.style.left = (x - radius) + "px";
+    }
+    const offsetBottom = j - center - radius;
+    if (pin.bottom !== offsetBottom) {
+      pin.bottom = offsetBottom;
+      pin.node.style.bottom = offsetBottom + "px";
+    }
+    i.strokeStyle = pin.type === 5 ? A.burn : A.muted;
+    i.fillStyle = i.strokeStyle;
+    i.beginPath();
+    i.moveTo(x + 0.5, y);
+    i.lineTo(x + 0.5, center);
+    i.stroke();
+    i.beginPath();
+    i.arc(x + 0.5, y, 1.8, 0, Math.PI * 2);
+    i.fill();
+  }
+  i.restore();
   if (activeMarker) showMarker(activeMarker);
 }
 function drawPriceArea(first, last, xAt, yAt, baseline) {
@@ -491,66 +581,6 @@ function drawPriceArea(first, last, xAt, yAt, baseline) {
     i.fillStyle = A.fg;
     i.fill();
   }
-  i.restore();
-}
-function axisValue(value, step) {
-  let divisor = 1, suffix = "";
-  if (heartbeat && value >= 1e6) { divisor = 1e6; suffix = "M"; }
-  else if (heartbeat && value >= 1e3) { divisor = 1e3; suffix = "K"; }
-  const precision = Math.max(0, Math.ceil(-Math.log10(step / divisor) - 1e-9));
-  const number = precision > 9 ? value.toExponential(3) : (value / divisor).toFixed(precision);
-  return (heartbeat || Ye === "USD" ? "$" : "") + number + suffix;
-}
-
-function drawValueScale(right, top, bottom, yAt, latestY, crossY) {
-  const high = de * Ee, low = ke * Ee;
-  const height = yAt(ke) - yAt(de);
-  if (!(height > 0 && high > low)) return;
-  const target = (high - low) * Math.max(33, (bottom - top) / 5) / height;
-  const magnitude = 10 ** Math.floor(Math.log10(target));
-  const step = [1, 2, 5, 10].find(factor => factor * magnitude >= target) * magnitude;
-  if (!(step > 0 && Number.isFinite(step))) return;
-  const maxValue = high + (yAt(de) - top) * (high - low) / height;
-  const minValue = Math.max(0, low - (bottom - yAt(ke)) * (high - low) / height);
-  i.save();
-  i.font = A.axisFont;
-  i.textAlign = "right";
-  i.textBaseline = "middle";
-  i.fillStyle = A.muted;
-  i.fillText(heartbeat ? "MCAP / USD" : "PRICE / " + Ye, ne - 6, top - 11);
-  const first = Math.ceil(minValue / step);
-  const count = Math.min(12, Math.floor(maxValue / step) - first + 1);
-  for (let index = 0; index < count; index++) {
-    const value = (first + index) * step;
-    const y = Math.round(yAt(value / Ee)) + 0.5;
-    if (Math.abs(y - latestY) < 15 || Math.abs(y - crossY) < 14) continue;
-    i.strokeStyle = A.hair;
-    i.lineWidth = 1;
-    i.beginPath();
-    i.moveTo(0, y);
-    i.lineTo(right, y);
-    i.stroke();
-    i.fillText(axisValue(value, step), ne - 6, y, ne - right - 10);
-  }
-  i.restore();
-}
-
-function drawLatestValue(right, y, value) {
-  i.save();
-  i.beginPath();
-  i.strokeStyle = A.muted;
-  i.lineWidth = 1;
-  i.setLineDash([3, 5]);
-  i.moveTo(0, Math.round(y) + 0.5);
-  i.lineTo(right, Math.round(y) + 0.5);
-  i.stroke();
-  i.fillStyle = A.fg;
-  i.fillRect(right, Math.round(y) - 9, ne - right - 2, 19);
-  i.textBaseline = "middle";
-  i.textAlign = "center";
-  i.font = A.axisFont;
-  i.fillStyle = A.bg;
-  i.fillText("Last " + ot(value), (right + ne - 2) / 2, y + 1, ne - right - 9);
   i.restore();
 }
 function Ln(e, t) {
@@ -583,7 +613,7 @@ function Ln(e, t) {
             : ((x += (w - x) * (1 - Math.exp(-e / 85))),
               Math.abs(w - x) < 0.002 && (x = w))));
   let r = (s) => n - (x - s) * u - u / 2,
-    a = Math.min(f - 1, Math.ceil(x + 0.5)),
+    a = Math.min(f - 1, Math.ceil(x + (ne - n) / u)),
     d = Math.max(0, Math.floor(x - n / u) - 1),
     B = Math.max(28, Math.min(190, Math.round(j * 0.22))),
     ae = 24,
@@ -631,15 +661,6 @@ function Ln(e, t) {
     Ct = j - 24,
     ve = -1,
     at = !!m && m.moved;
-  const latestVisible = r(f - 1) >= 0 && r(f - 1) <= n;
-  const latestY = latestVisible ? be(G) : NaN;
-  const crossY = oe >= 0 && !at && Fe > ae && Fe < ae + Ue ? Fe : NaN;
-  // Draw the grid first so the price curve stays above it.
-  drawValueScale(n, ae + 12, ae + Ue - 6, be, latestY, crossY);
-  i.save();
-  i.beginPath();
-  i.rect(0, 0, n, j);
-  i.clip();
   if (L >= 0) {
     let s = zt(L);
     s >= d && s <= a && (ve = s);
@@ -664,10 +685,13 @@ function Ln(e, t) {
     }
   const pointY = index => be(index === f - 1 ? G : K[index]);
   drawPriceArea(d, a, r, pointY, ae + Ue);
-  i.restore();
   renderEvents(d, a, r, B);
-  if (latestVisible && !(Math.abs(crossY - latestY) < 18)) drawLatestValue(n, latestY, G * Ee);
-  i.textBaseline = "middle";
+  positionPlotEvents(r, pointY, ae, ae + Ue);
+  ((i.font = A.labelFont),
+    (i.textBaseline = "middle"),
+    a === f - 1 &&
+      ((i.fillStyle = A.fg),
+      i.fillText(ot(G * Ee), Math.min(ne - 54, r(f - 1) + u / 2 + 10), be(G))));
   {
     ((i.font = A.axisFont), (i.fillStyle = A.faint), (i.textAlign = "center"));
     let s = (150 / u) * E,
