@@ -1,4 +1,4 @@
-import { beatRows, beatValuation, units } from "./candles.js?v=feedlabels";
+import { beatRows, beatValuation, units } from "./candles.js?v=market3";
 
 const snapshotURL = "https://hertzline-market-feed.vercel.app/beat-snapshot";
 const mint = "3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump";
@@ -7,7 +7,8 @@ const set = (id, value) => { el(id).textContent = value; };
 const format = (n, digits) => n.toLocaleString("en-US", {
   minimumFractionDigits: digits, maximumFractionDigits: digits,
 });
-const labels = ["Creator fees", "Volume by Heartbeat", "Burned", "Total supply", "Next beat"];
+const labels = ["Creator fees", "Volume by Hertzline", "Burned", "Total supply", "Next hertz"];
+function referenceLabels(){
 document.querySelectorAll(".stats .k").forEach((node,i) => node.textContent = labels[i]);
 units("BEAT","SOL");
 set("feeU","SOL");
@@ -17,6 +18,8 @@ set("lowUnit","M");
 el("cv").setAttribute("aria-label","Heartbeat $BEAT market cap area chart in USD");
 el("fhT").title = "Reference market: Heartbeat ($BEAT)";
 document.body.classList.add("beat-feed");
+el("cv").dataset.quote="USD";
+}
 
 let initialSupply, circulating, solUsd, totals;
 let sequence = 0, loaded = false, fetching = false, paused = false;
@@ -43,7 +46,7 @@ function readTotals(view,offset) {
 function renderPhase(beat) {
   const waiting = beat?.at > 0;
   el("beatStat").classList.toggle("wait",waiting);
-  set("nbK",waiting ? (beat.phase==="resting" ? "Heart wakes at" : "Heart starts at") : "Next beat");
+  set("nbK",waiting ? (beat.phase==="resting" ? "Heart wakes at" : "Heart starts at") : "Next hertz");
   if (waiting) {
     const progress = Math.min(100,Math.max(0,Math.floor(100*beat.fees/beat.at)));
     set("bwV",format(beat.at,4));
@@ -135,5 +138,6 @@ window.addEventListener("pagehide",()=>{paused=true;clearTimeout(retry);disconne
 window.addEventListener("pageshow",e=>{if(e.persisted&&!document.body.classList.contains("official-live"))setReferenceActive(true);});
 export function setReferenceActive(active){
   paused=!active;
+  if(active)referenceLabels();
   if(paused){clearTimeout(retry);disconnect();}else if(!loaded||!socket)refresh();
 }

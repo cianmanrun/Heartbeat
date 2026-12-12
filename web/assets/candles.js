@@ -3,6 +3,7 @@ function Ht(e, t) {
   return n >= -1e3 && n <= 3e3 ? e : t * 1e3;
 }
 let heartbeat = false;
+let officialMarket = false;
 const eventNames = ["Trader", "Hertzline step", "Hertzline support", "Hertzline return", "Hertzline buy", "Hertzline burn"];
 var c = (e) => document.getElementById(e),
   Ee = 1,
@@ -324,7 +325,7 @@ function dollarCap(value) {
   if (value >= 1e3) return "$" + (value / 1e3).toFixed(1) + "K";
   return "$" + value.toFixed(2);
 }
-var ot = (e) => heartbeat ? dollarCap(e) : (Ye === "USD" ? "$" : "") + Number(e.toPrecision(6)),
+var ot = (e) => officialMarket && M.dataset.quote==="SOL" ? Number(e.toPrecision(5))+" SOL" : heartbeat ? dollarCap(e) : (Ye === "USD" ? "$" : "") + Number(e.toPrecision(6)),
   An = ot,
   Sn = (e) =>
     e < 0.001
@@ -913,7 +914,7 @@ function Ut(e, t) {
       Math.abs(n - G) < n * 1e-7 && (G = n));
   }
   (Qe > 0 && t - _t > 70 && (xn(Qe), (Qe = 0), (_t = t)),
-    heartbeat ? dn(t) : updateAge(),
+    officialMarket ? (M.dataset.mmActive==="true" && dn(t)) : heartbeat ? dn(t) : updateAge(),
     Ln(e, t),
     En());
 }
@@ -962,11 +963,11 @@ function record(trade, incremental) {
   rowLinks[l] = trade.hash || "";
   D[l] = trade.time;
   Te[l] = Math.floor(trade.time / 1000);
-  P[l] = trade.amount * trade.price;
+  P[l] = trade.sol ?? trade.amount * trade.price;
   Y[l] = trade.price;
-  k[l] = trade.buy ? 0 : 2;
-  V[l] = trade.buy ? 4 : 3;
-  re[l] = 0;
+  k[l] = (trade.buy ? 0 : 2) | (trade.operator ? 1 : 0);
+  V[l] = officialMarket ? (trade.type || 0) : trade.buy ? 4 : 3;
+  re[l] = trade.burned || 0;
   l++;
   if (incremental) Mt(l - 1, true);
 }
@@ -988,7 +989,7 @@ export function beatValuation(circulating, solUsd) {
   xe.forEach(row => row.k = -1);
 }
 
-export function beatRows(view, offset, count, sequence, reset) {
+function marketLegend() {
   if (!heartbeat) {
     const legend = document.querySelector(".legend");
     const status = c("marketStatus");
@@ -1005,7 +1006,24 @@ export function beatRows(view, offset, count, sequence, reset) {
     legend.append(status);
   }
   heartbeat = true;
+}
+
+export function officialRows(rows, reset, supply, usd, symbol) {
+  officialMarket = true;
+  units(symbol,"SOL");
+  marketLegend();
+  const scale = supply * (usd || 1);
+  if (Ee !== scale) beatValuation(supply, usd || 1);
+  if (reset) loadTrades(rows);
+  else addTrades(rows);
+  if(rows.length){const last=rows.at(-1);yt=performance.now()-Math.max(0,Date.now()-last.time);}
+}
+
+export function beatRows(view, offset, count, sequence, reset) {
+  officialMarket = false;
+  marketLegend();
   if (reset) {
+    rowLinks.length=0;
     l = 0;
     H = sequence;
     Be = "";

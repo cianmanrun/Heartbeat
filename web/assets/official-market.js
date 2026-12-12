@@ -1,0 +1,91 @@
+import {officialRows} from "./candles.js?v=market3";
+const api="https://hertzline-market-feed.vercel.app/api/creator";
+const el=id=>document.getElementById(id);
+function value(id,n,digits){
+  const [whole,frac]=Number.isFinite(n)?n.toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}).split("."):["?"];
+  el(id+"I").textContent=whole;el(id+"F").textContent=frac?"."+frac:"";
+}
+const actionTypes={buy:4,support:2,step:1,return:3,burn:5};
+export function start(mint){
+  const abort=new AbortController(), timers=new Set();
+  let coin,metrics,tape,known=new Map(),ordered=[],usd=null,reset=true;
+  document.body.classList.add("beat-feed");el("beatStat").classList.remove("wait");
+  document.querySelectorAll(".stats .k").forEach((n,i)=>n.textContent=["Creator fees","Volume by Hertzline","Burned","Total supply","Next hertz"][i]);
+  for(const id of ["fee","vol","burn","sup","nb"])value(id,null,0);
+  for(const id of ["feeS","volS","burnS","supS"])el(id).textContent="";
+  el("feeU").textContent=el("volU").textContent="SOL";el("highUnit").textContent="%";el("lowUnit").textContent="M";
+  el("chartMessage").hidden=false;el("chartMessage").querySelector("strong").textContent="Loading Hertzline chart";
+  el("fhT").textContent="Hertzline trades";el("fhT").title="Market trades for "+mint;
+  el("nbK").title="Hertzline execution status";el("marketStatus").hidden=true;
+  el("cv").dataset.mmActive="false";el("tm").querySelectorAll("i").forEach(p=>p.classList.remove("on"));
+  officialRows([],true,1,1,"HERTZ");
+  function renderStats(){
+    if(!coin||!metrics)return;
+    const supply=Number(coin.supply)/10**coin.decimals,initial=Number(coin.initialSupply)/10**coin.decimals;
+    const fees=metrics.fees==null?null:Number(metrics.fees)/1e9,volume=metrics.volume==null?null:Number(metrics.volume)/1e9;
+    const dollars=n=>n!=null&&usd?"$"+(usd*n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"";
+    value("fee",fees,5);value("vol",volume,3);value("burn",initial>0?(initial-supply)/initial*100:null,4);value("sup",supply/1e6,3);
+    el("feeS").textContent=metrics.feesScope==="lifetime"?dollars(fees):fees!=null?"Unswept ? "+(dollars(fees)||"SOL"):"Indexing history";
+    el("feeS").title=metrics.feesScope==="lifetime"?"Fees earned since launch":"Current unswept fees on the curve and canonical pool. Lifetime history is being verified.";
+    el("volS").textContent=volume==null?"Verifying MM trades":dollars(volume);
+    el("volS").title="Finalized swap volume executed by the Hertzline operator for this mint.";
+    el("burnS").textContent=Math.floor(initial-supply).toLocaleString("en-US")+" "+coin.symbol;el("supS").textContent=coin.symbol;
+    el("cv").dataset.mmActive=String(["idle","checked","submitted","waiting_confirmation"].includes(metrics.mmState));
+    el("nbK").title=metrics.mmState?"Hertzline executor: "+metrics.mmState:"No MM execution is scheduled for this market.";
+    el("cv").dataset.quote=usd?"USD":"SOL";
+    el("cv").setAttribute("aria-label",coin.symbol+" market cap area chart in "+(usd?"USD":"SOL"));
+    el("fhT").textContent="$"+coin.symbol+" trades";
+  }
+  function renderRows(){
+    if(!coin||!tape)return;
+    const actions=new Map((metrics?.actions||[]).filter(a=>a.action!=="burn").map(a=>[a.hash,a]));
+    const supply=Number(coin.supply)/10**coin.decimals;
+    let relabel=false;
+    for(const t of tape.trades){
+      const amount=t.amount??t.rawTokens/10**coin.decimals;
+      if(!(amount>0&&t.sol>0))continue;
+      const verified=actions.get(t.hash),operator=!!(t.operator||verified);
+      const type=actionTypes[verified?.action||t.action]||(operator&&t.buy?4:0);
+      const prior=known.get(t.key);
+      if(prior&&prior.type!==type)relabel=true;
+      known.set(t.key,{...t,amount,price:t.price||t.sol/amount,type,operator});
+    }
+    for(const e of metrics?.actions||[]){
+      if(e.action!=="burn"||known.has(e.hash+"/burn"))continue;
+      const at=[...known.values()].filter(t=>t.time<=e.time&&t.price>0).sort((a,b)=>b.time-a.time)[0];
+      if(at)known.set(e.hash+"/burn",{...e,key:e.hash+"/burn",type:5,buy:false,amount:0,sol:0,price:at.price,burned:Number(e.rawTokens)/10**coin.decimals});
+    }
+    const rows=[...known.values()].sort((a,b)=>a.time-b.time||(a.slot||0)-(b.slot||0)||(a.index||0)-(b.index||0)||(a.event||0)-(b.event||0));
+    if(rows.length>4096){rows.splice(0,rows.length-3072);known=new Map(rows.map(t=>[t.key,t]));reset=true;}
+    if(!rows.length)return;
+    const rebuild=reset||relabel||ordered.some((t,i)=>t.key!==rows[i]?.key);
+    officialRows(rebuild?rows:rows.slice(ordered.length),rebuild,supply,usd,coin.symbol);
+    reset=false;ordered=rows;
+    el("chartMessage").hidden=true;
+  }
+  function refresh(action,delay,accept){
+    async function tick(){
+      if(abort.signal.aborted)return;
+      try{
+        if(!document.hidden){
+          const r=await fetch(api+"?action="+action+"&mint="+mint,{cache:"no-store",signal:AbortSignal.any([abort.signal,AbortSignal.timeout(15000)])});
+          if(!r.ok)throw Error();
+          const data=await r.json();if(abort.signal.aborted||data.mint!==mint)return;
+          accept(data);
+        }
+      }catch{
+        if(!abort.signal.aborted&&action==="official-tape"){el("marketStatus").textContent="Reconnecting";el("marketStatus").hidden=false;}
+      }
+      if(!abort.signal.aborted){const timer=setTimeout(()=>{timers.delete(timer);tick();},delay);timers.add(timer);}
+    }
+    tick();
+  }
+  refresh("official-tape",1800,data=>{
+    tape=data;if(!coin&&data.coin)coin=data.coin;if(data.usd>0)usd=data.usd;
+    if(coin)el("fhT").textContent="$"+coin.symbol+" trades";
+    el("marketStatus").textContent=data.delayed?"Reconnecting":"";el("marketStatus").hidden=!data.delayed;
+    renderStats();renderRows();
+  });
+  refresh("official-metrics",8500,data=>{metrics=data;coin=data.coin;renderStats();renderRows();});
+  return ()=>{abort.abort();for(const timer of timers)clearTimeout(timer);};
+}

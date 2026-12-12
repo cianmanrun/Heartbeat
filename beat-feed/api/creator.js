@@ -156,6 +156,7 @@ module.exports = async function handler(req,res) {
       res.setHeader("Vercel-CDN-Cache-Control","public, s-maxage=1, must-revalidate");
       return res.json(config);
     }
+    if((action==="official-tape"||action==="official-metrics") && req.method==="GET") return await require("../lib/official-market.cjs")(req,res,redis);
     if(action==="terminal" && req.method==="GET") return await require("../lib/terminal.cjs")(req,res,redis);
     if (action==="coins" && req.method==="GET") return await require("../lib/coins.cjs").list(req,res,redis);
     if (action==="execution" || action==="operator") return await require("../lib/operations.cjs")(req,res,redis);

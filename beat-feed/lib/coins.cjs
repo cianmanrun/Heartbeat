@@ -37,12 +37,15 @@ async function observe(rpc,redis,mint,official=false) {
   const curve=PUMP_SDK.decodeBondingCurve(value[1]);
   const fields=JSON.parse(await redis("GET","hz:coin-info:"+id)||"{}");
   let venue="Bonding curve", base=BigInt(curve.virtualTokenReserves.toString()),quote=BigInt(curve.virtualQuoteReserves.toString());
+  let marketFees=curve.creatorFee?.toString()??null;
   if(curve.complete) {
     base=0n;quote=0n;venue="Migrating";
     const {canonicalPumpPoolPda,PUMP_AMM_PROGRAM_ID,PUMP_AMM_SDK}=require("@pump-fun/pump-swap-sdk");
     const poolKey=canonicalPumpPoolPda(mint), poolInfo=await rpc.getAccountInfo(poolKey,"confirmed");
     if(poolInfo?.owner.equals(PUMP_AMM_PROGRAM_ID)) {
       const pool=PUMP_AMM_SDK.decodePool(poolInfo);
+      if(marketFees!==null&&pool.creatorFees!=null)marketFees=(BigInt(marketFees)+BigInt(pool.creatorFees.toString())).toString();
+      else marketFees=null;
       if(!pool.baseMint.equals(mint)||!pool.quoteMint.equals(NATIVE_MINT)) throw Error("Invalid market");
       const [b,q]=await rpc.getMultipleAccountsInfo([pool.poolBaseTokenAccount,pool.poolQuoteTokenAccount],"confirmed");
       if(b&&q) {base=b.data.readBigUInt64LE(64);quote=q.data.readBigUInt64LE(64)+BigInt(pool.virtualQuoteReserves.toString());venue="PumpSwap";}
@@ -50,7 +53,7 @@ async function observe(rpc,redis,mint,official=false) {
   }
   const cap=base>0n&&quote>0n?Number(quote*token.supply/base)/1e9:null;
   const row={mint:id,name:String(meta.name||fields.name||(official?"Hertzline":id.slice(0,8))).slice(0,64),symbol:String(meta.symbol||fields.symbol||(official?"HERTZ":"")).slice(0,16),
-    supply:token.supply.toString(),initialSupply:curve.tokenTotalSupply.toString(),decimals:token.decimals,
+    marketFees,supply:token.supply.toString(),initialSupply:curve.tokenTotalSupply.toString(),decimals:token.decimals,
     image:fields.image||null,wallet:record.address,route:official?"Official market":site?"Hertzline launch":"Verified self-launch",venue,cap,walletSol:(value[3]?.lamports||0)/1e9,slot:context.slot};
   // Serialize concurrent observations in Redis. Keep the original listing date and measured data only.
   const lua=`local old=redis.call('GET',KEYS[1])

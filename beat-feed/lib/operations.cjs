@@ -26,6 +26,7 @@ module.exports = async function operations(req, res, redis) {
     if(body.officialState!==undefined){
       if(!states.includes(body.officialState))return res.status(400).end();
       status.officialState=body.officialState;
+      if(typeof body.officialMint==="string"&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(body.officialMint))status.officialMint=body.officialMint;
     }
     if (!Array.isArray(receipts) || receipts.length>5 || !receipts.every(r=>r &&
         ["fee_distribution","fee_split","liquidity","buyback_burn","official_buy","official_support","official_step","official_return","official_burn"].includes(r.kind) &&

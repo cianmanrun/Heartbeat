@@ -7,8 +7,21 @@ const programs=new Map([[PUMP_PROGRAM_ID.toString(),new BorshEventCoder(pumpIdl)
 const number=v=>Number(v?.toString()||0);
 function parseTrades(tx,mint,pool,events=[]) {
   if(!tx?.meta||tx.meta.err)return [];
-  const logs=tx.meta.logMessages;
-  if(!logs||logs.some(l=>l.includes("Log truncated")))throw Error("Incomplete program logs");
+  let logs=tx.meta.logMessages;
+  if(!logs||logs.some(l=>l.includes("Log truncated"))){
+    if(!Array.isArray(tx.meta.innerInstructions))throw Error("Incomplete transaction history");
+    logs=[];
+    const {utils}=require("@coral-xyz/anchor");
+    for(const ix of tx.meta.innerInstructions.flatMap(g=>g.instructions)){
+      const program=ix.programId.toString();
+      if(!programs.has(program)||typeof ix.data!=="string")continue;
+      const bytes=Buffer.from(utils.bytes.bs58.decode(ix.data));
+      if(bytes.subarray(0,8).toString("hex")==="e445a52e51cb9a1d"){
+        logs.push("Program "+program+" invoke [1]","Program data: "+bytes.subarray(8).toString("base64"),"Program "+program+" success");
+      }
+    }
+    if(!logs.length)throw Error("Incomplete program events");
+  }
   const signers=new Set(tx.transaction.message.accountKeys.filter(a=>a.signer).map(a=>a.pubkey.toString()));
   const signed=signers.has(operator);
   const stack=[],trades=[];
@@ -31,7 +44,7 @@ function parseTrades(tx,mint,pool,events=[]) {
     const tokens=number(curve?d.token_amount:buy?d.base_amount_out:d.base_amount_in);
     if(!(tokens>0&&quote>0))continue;
     trades.push({time:tx.blockTime*1000,buy,sol:quote/1e9,rawTokens:tokens,creatorFee:number(curve?d.creator_fee:d.coin_creator_fee)/1e9,
-      wallet:d.user.toString(),signature:tx.transaction.signatures[0],operator:signed&&signers.has(d.user.toString())});
+      venue:curve?"curve":"pool",feeLamports:(curve?d.creator_fee:d.coin_creator_fee)?.toString()||"0",quoteLamports:String(quote),wallet:d.user.toString(),signature:tx.transaction.signatures[0],operator:signed&&signers.has(d.user.toString())});
   }
   const instructions=tx.transaction.message.instructions.concat((tx.meta.innerInstructions||[]).flatMap(group=>group.instructions));
   const burns=[];

@@ -91,6 +91,7 @@ async function main() {
   const configured=pinned();
   const approved=configured&&configured===info.buybackMint?configured:null;
   const guard=async()=>!!approved&&approved===pinned()&&approved===(await request("info")).buybackMint;
+  status.officialMint=approved;
   const prior=await reconcile(rpc,approved);
   const waiting=prior==="waiting_confirmation"||prior==="review_required";
   const funded=mmBalance>=5000000;
