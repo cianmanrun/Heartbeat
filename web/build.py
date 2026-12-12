@@ -14,7 +14,8 @@ base = args.base_path.rstrip("/")
 out = args.output
 out.mkdir(parents=True, exist_ok=True)
 shutil.copytree(root / "assets", out / "assets", dirs_exist_ok=True)
-header = (root / "header.html").read_text("utf8")
+waveform = (root / "waveform.html").read_text("utf8").strip()
+header = (root / "header.html").read_text("utf8").replace("<!--waveform-->", waveform)
 mint = json.loads((root / "market.json").read_text("utf8"))["officialMint"]
 if mint is not None:
     if not isinstance(mint, str) or not re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", mint):

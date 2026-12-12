@@ -170,6 +170,7 @@ function Mt(e, t) {
   if (heartbeat) {
     (k[e] & 1 ? me : Ae)[r] += P[e];
     if (!(k[e] & 1)) Ge[r] = 1;
+    else if (t) Qe = Math.max(Qe, V[e] === 1 ? 0.6 : 1);
   } else {
     (k[e] & 2 ? Ae : me)[r] += P[e];
     Ge[r] = 1;
@@ -246,9 +247,10 @@ var zt = (e) => {
   Jt = () => {
     ie && ((ie = !1), (_ = u), (w = x));
   },
-  yn = [...document.querySelectorAll("#mark .b")],
+  yn = [...document.querySelectorAll("#mark path")],
   wn = "cubic-bezier(.2,.7,.2,1)";
 function xn(e) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   for (let t of yn)
     t.animate(
       [
@@ -256,7 +258,7 @@ function xn(e) {
         { transform: `scaleY(${1 + 0.34 * e})`, offset: 0.25 },
         { transform: "scaleY(1)" },
       ],
-      { duration: 300, delay: +t.dataset.k * 28, easing: wn },
+      { duration: 300, delay: Number(t.style.getPropertyValue("--k")) * 7, easing: wn },
     );
 }
 var Re = (e, t) => {

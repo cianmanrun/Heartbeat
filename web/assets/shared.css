@@ -58,3 +58,16 @@ body[data-preview] #cv { top:90px; height:calc(100% - 90px); }
 /* Use the source market's wrapping rows and reserve its supply breakdown width. */
 .beat-feed .stats > .stat { min-width:0; }
 .beat-feed #supS { min-width:36ch; }
+
+.brand #mark { display:block; overflow:visible; flex:none; }
+.brand #mark path { transform-box:fill-box; transform-origin:center; }
+@media (prefers-reduced-motion:no-preference) {
+  .brand #mark path {
+    animation: header-pulse 1s cubic-bezier(.2,.7,.2,1) infinite;
+    animation-delay:calc(var(--k) * 7ms);
+  }
+}
+@keyframes header-pulse {
+  0%, 30%, 100% { transform:scaleY(1); }
+  8% { transform:scaleY(1.20); }
+}

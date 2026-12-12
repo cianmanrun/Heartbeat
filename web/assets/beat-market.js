@@ -1,4 +1,4 @@
-import { beatRows, beatValuation, units } from "./candles.js?v=beat1";
+import { beatRows, beatValuation, units } from "./candles.js?v=header-pulse";
 
 const snapshotURL = "https://hertzline-market-feed.vercel.app/beat-snapshot";
 const mint = "3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump";
