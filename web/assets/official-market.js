@@ -17,7 +17,7 @@ export function start(mint,initial){
   el("chartMessage").hidden=false;el("chartMessage").querySelector("strong").textContent="Loading Hertzline chart";
   el("fhT").textContent="Hertzline trades";el("fhT").title="Market trades for "+mint;
   el("nbK").title="Hertzline execution status";el("marketStatus").hidden=true;
-  el("cv").dataset.mmActive="false";el("tm").querySelectorAll("i").forEach(p=>p.classList.remove("on"));
+  el("tm").querySelectorAll("i").forEach(p=>p.classList.remove("on"));
   const receipt=el("latestMM");
   receipt.hidden=true;
   const nextValue=el("nbI").parentElement;
@@ -27,11 +27,18 @@ export function start(mint,initial){
   function renderStats(){
     if(!coin||!metrics)return;
     const supply=Number(coin.supply)/10**coin.decimals,initial=Number(coin.initialSupply)/10**coin.decimals;
-    const fees=metrics.fees==null?null:Number(metrics.fees)/1e9,volume=metrics.volume==null?null:Number(metrics.volume)/1e9;
+    // Both the indexed fees and unswept market balance are independently proven lower bounds.
+    // They can overlap. Never add them together.
+    const counted=metrics.fees==null?null:Number(metrics.fees);
+    const unswept=coin.marketFees==null?null:Number(coin.marketFees);
+    const lifetime=metrics.feesScope==="lifetime" && counted!==null && counted>=(unswept??0);
+    const rawFees=counted===null && unswept===null?null:Math.max(counted??0,unswept??0);
+    const fees=rawFees===null?null:rawFees/1e9,volume=metrics.volume==null?null:Number(metrics.volume)/1e9;
     const dollars=n=>n!=null&&usd?"$"+(usd*n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"";
     value("fee",fees,5);value("vol",volume,3);value("burn",initial>0?(initial-supply)/initial*100:null,4);value("sup",supply/1e6,3);
-    el("feeS").textContent=metrics.feesScope==="lifetime"?dollars(fees):fees==null?"Verifying lifetime fees":"Indexed so far";
-    el("feeS").title=metrics.feesScope==="lifetime"?"Fees earned since launch":"Verifying creator fees earned by this mint since launch.";
+    if(!lifetime && fees!==null)el("feeI").prepend("\u2265");
+    el("feeS").textContent=lifetime?dollars(fees):fees==null?"Verifying lifetime fees":"Lifetime total indexing";
+    el("feeS").title=lifetime?"Fees earned since launch":"Lower bound from verified trade fees and the on-chain unswept balance.";
     el("volS").textContent=volume==null?"Verifying MM trades":dollars(volume);
     el("volS").title="Finalized swap volume executed by the Hertzline operator for this mint.";
     el("burnS").textContent=Math.floor(initial-supply).toLocaleString("en-US")+" "+coin.symbol;el("supS").textContent=coin.symbol;
