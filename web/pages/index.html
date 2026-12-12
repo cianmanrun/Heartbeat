@@ -6,13 +6,13 @@
 <link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
 <link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/index.css?v=terminal2"><link rel="stylesheet" href="/assets/shared.css?v=eventboxes">
+<link rel="stylesheet" href="/assets/index.css?v=launchmask1"><link rel="stylesheet" href="/assets/shared.css?v=eventboxes">
 <script defer src="/assets/navigation.js"></script>
-<link rel="modulepreload" href="/assets/official-market.js?v=snapshot1">
-<script type="module" src="/assets/terminal.js?v=snapshot1"></script>
-</head><body class="dashboard">
+<link rel="modulepreload" href="/assets/official-market.js?v=launchmask1">
+<script type="module" src="/assets/terminal.js?v=launchmask1"></script>
+</head><body class="dashboard launch-pending">
 <!--header-->
-<section class="stats" aria-label="Live totals">
+<section class="stats" data-market-panel inert aria-label="Live totals">
   <div class="stat"><div class="k">Last price</div><div class="v"><span class="i" id="feeI">&mdash;</span><span class="f" id="feeF"></span><span class="u" id="feeU">SOL</span></div><div class="s" id="feeS">&nbsp;</div></div>
   <div class="stat"><div class="k">24h volume</div><div class="v"><span class="i" id="volI">&mdash;</span><span class="f" id="volF"></span><span class="u" id="volU">USD</span></div><div class="s" id="volS">&nbsp;</div></div>
   <div class="stat burn"><div class="k">24h high</div><div class="v"><span class="i" id="burnI">&mdash;</span><span class="f" id="burnF"></span><span class="u" id="highUnit">SOL</span></div><div class="s" id="burnS">&nbsp;</div></div>
@@ -23,14 +23,17 @@
 
 <div class="main">
   <section class="chart">
+    <div class="chart-surface" data-market-panel inert>
     <div class="preview-bar" id="previewBar" hidden><strong>Historical preview &middot; BEAT/SOL</strong><button id="replay" type="button" disabled>Replay trades</button><a href="/">Exit preview</a></div>
     <div class="tf" id="tf" role="group" aria-label="Chart interval"><button type="button" data-tf="1" aria-pressed="true">1s</button><button type="button" data-tf="5">5s</button><button type="button" data-tf="15">15s</button><button type="button" data-tf="30">30s</button><button type="button" data-tf="60">1m</button><button type="button" data-tf="180">3m</button><button type="button" data-tf="300">5m</button><button type="button" data-tf="900">15m</button><button type="button" data-tf="3600">1h</button><button type="button" data-tf="all">All</button></div>
     <div id="chartMessage" class="chart-empty"><strong>Loading Hertzline chart</strong><a id="previewLink" href="?view=chart-preview" hidden>Preview chart with recorded trades</a></div>
     <canvas id="cv" aria-label="Live market area chart"></canvas>
     <div id="plotEvents" role="group" aria-label="Operations on the price curve"></div>
     <div id="chartEvents" role="group" aria-label="Chart events"></div><div id="eventDetail" hidden></div>
+    </div>
+    <div class="launch-notice" role="status"><span>Waiting for <strong>$HERTZLINE</strong> to launch</span></div>
   </section>
-  <aside class="feed" aria-label="Trades">
+  <aside class="feed" data-market-panel inert aria-label="Trades">
     <div class="fh"><span class="ttl" id="fhT">Hertzline trade feed</span><b id="fhC" hidden></b><span id="fhP" hidden></span><button class="x" id="fhX" type="button" hidden>Back to live</button></div>
     <div class="fl" id="fl"></div>
   </aside>

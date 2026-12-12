@@ -1,6 +1,6 @@
 import { loadTrades, addTrades, units } from "./candles.js?v=plotpins1";
 const mint = document.body.dataset.mint;
-const symbol = "$HERTZ";
+const symbol = "$HERTZLINE";
 const quote = "SOL";
 const pair = symbol + "/" + quote;
 const el = (id) => document.getElementById(id);

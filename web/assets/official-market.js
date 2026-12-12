@@ -18,7 +18,7 @@ export function start(mint,initial){
   el("fhT").textContent="Hertzline trades";el("fhT").title="Market trades for "+mint;
   el("nbK").title="Hertzline execution status";el("marketStatus").hidden=true;
   el("cv").dataset.mmActive="false";el("tm").querySelectorAll("i").forEach(p=>p.classList.remove("on"));
-  officialRows([],true,1,1,"HERTZ");
+  officialRows([],true,1,1,"HERTZLINE");
   function renderStats(){
     if(!coin||!metrics)return;
     const supply=Number(coin.supply)/10**coin.decimals,initial=Number(coin.initialSupply)/10**coin.decimals;

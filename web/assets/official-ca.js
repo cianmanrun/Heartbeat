@@ -7,10 +7,10 @@ function apply(config){
   if(!valid(config)||current&&current.revision>=config.revision)return;
   current=config;
   const mint=config.officialMint;
-  const symbol=document.createElement("b");symbol.textContent="$HERTZ";
+  const symbol=document.createElement("b");symbol.textContent="$HERTZLINE";
   element.replaceChildren(symbol,mint?mint.slice(0,4)+"…"+mint.slice(-4):"TBA");
   element.title=mint||"Official mint to be announced";
-  element.setAttribute("aria-label",mint?"View HERTZ mint "+mint:"HERTZ mint to be announced");
+  element.setAttribute("aria-label",mint?"View HERTZLINE mint "+mint:"HERTZLINE mint to be announced");
   if(mint)element.href="https://solscan.io/token/"+mint;else element.removeAttribute("href");
   element.dataset.revision=String(config.revision);
   window.dispatchEvent(new CustomEvent("hertzline:official",{detail:config}));

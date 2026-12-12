@@ -237,7 +237,7 @@ request("reserve").then(data => {
   if (!/^\d+$/.test(data.lamports)) return;
   const sol = new Intl.NumberFormat("en-US",{maximumFractionDigits:9}).format(Number(data.lamports)/1e9);
   byId("reserveState").textContent = "Reserve balance: " + sol + " SOL. " +
-    (data.officialMint ? "Burn receipts pending verification." : "Verified HERTZ burns: 0. Official mint pending.");
+    (data.officialMint ? "Burn receipts pending verification." : "Verified HERTZLINE burns: 0. Official mint pending.");
 }).catch(() => { byId("reserveState").textContent="Reserve balance unavailable. View the reserve address on Solscan."; });
 
 async function showExecution() {
@@ -254,7 +254,7 @@ async function showExecution() {
       latest.verified+" verified "+(latest.verified===1?"launch. ":"launches. ")+(labels[latest.projectsState] || "");
     if(latest.officialState){
       const official={awaiting_mint:"Waiting for the official mint.",idle:"Monitoring inventory.",waiting_market:"Waiting for a supported SOL market."};
-      panel.append(" HERTZ MM · "+(official[latest.officialState]||labels[latest.officialState]));
+      panel.append(" HERTZLINE MM · "+(official[latest.officialState]||labels[latest.officialState]));
     }
     for(const receipt of latest.receipts || []) {
       const link=document.createElement("a");
