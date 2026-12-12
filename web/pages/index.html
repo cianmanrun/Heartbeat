@@ -6,11 +6,17 @@
 <link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
 <link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/index.css?v=terminal2"><link rel="stylesheet" href="/assets/shared.css?v=listed1">
+<link rel="stylesheet" href="/assets/index.css?v=terminal2"><link rel="stylesheet" href="/assets/shared.css?v=home-market2">
 <script defer src="/assets/navigation.js"></script>
-<script type="module" src="/assets/terminal.js?v=listed1"></script>
+<script type="module" src="/assets/terminal.js?v=home-market2"></script>
 </head><body class="dashboard" data-mint="{{officialMint}}">
 <!--header-->
+<div class="market-overview">
+    <div id="testMarket" class="test-market" data-mint="6qQXzxPHZRmqvWFJX5bcFyLq7Uomb5rwRJZ8teohUgU4" data-pool="Hy4PLLYjs5jswbURyMYvibRr2wraeMFNbRw6tXYPFZJ1" {{testMarketVisibility}}>
+      <div><strong>TEST Coin</strong> <span>$TEST &middot; Solana mainnet &middot; Bonding curve</span></div>
+      <a class="test-address" href="https://solscan.io/token/6qQXzxPHZRmqvWFJX5bcFyLq7Uomb5rwRJZ8teohUgU4" target="_blank" rel="noopener">CA <code>6qQXzxPHZRmqvWFJX5bcFyLq7Uomb5rwRJZ8teohUgU4</code></a>
+      <div class="test-actions"><a href="https://solscan.io/tx/r1ZZYNci34sGAdwQdxVTjG69Up3AZmETyjT2LGdTRRR3JJGTwX13x6YQtChpxHjHako2CTkmZ1DmBt6Ry7CFBv5" target="_blank" rel="noopener">Finalized launch</a><a href="https://pump.fun/coin/6qQXzxPHZRmqvWFJX5bcFyLq7Uomb5rwRJZ8teohUgU4" target="_blank" rel="noopener">View on pump.fun</a><a href="?view=chart-preview">Chart preview</a><a href="?market=hertz">$HERTZ market</a></div>
+    </div>
 <section class="stats" aria-label="Live totals">
   <div class="stat"><div class="k">Last price</div><div class="v"><span class="i" id="feeI">&mdash;</span><span class="f" id="feeF"></span><span class="u" id="feeU">SOL</span></div><div class="s" id="feeS">&nbsp;</div></div>
   <div class="stat"><div class="k">24h volume</div><div class="v"><span class="i" id="volI">&mdash;</span><span class="f" id="volF"></span><span class="u" id="volU">USD</span></div><div class="s" id="volS">&nbsp;</div></div>
@@ -19,14 +25,10 @@
   <div class="stat beat" id="beatStat"><div class="k" id="nbK">Since last trade</div><div class="v nb"><span class="i" id="nbI">&mdash;</span><span class="f" id="nbF"></span><span class="u">s</span></div><div class="pips" id="tm" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="v wv"><span class="i" id="bwV">&mdash;</span><span class="u" id="bwU">SOL</span></div><div class="s wv" id="bwS"></div><i class="wbar wv" aria-hidden="true"><b id="bwBar"></b></i></div>
 </section>
+</div>
 
 <div class="main">
   <section class="chart">
-    <div id="testMarket" class="test-market" data-mint="6qQXzxPHZRmqvWFJX5bcFyLq7Uomb5rwRJZ8teohUgU4" data-pool="Hy4PLLYjs5jswbURyMYvibRr2wraeMFNbRw6tXYPFZJ1" hidden>
-      <div><strong>TEST Coin</strong> <span>$TEST &middot; Solana mainnet &middot; Bonding curve</span></div>
-      <a class="test-address" href="https://solscan.io/token/6qQXzxPHZRmqvWFJX5bcFyLq7Uomb5rwRJZ8teohUgU4" target="_blank" rel="noopener">CA <code>6qQXzxPHZRmqvWFJX5bcFyLq7Uomb5rwRJZ8teohUgU4</code></a>
-      <div class="test-actions"><a href="https://solscan.io/tx/r1ZZYNci34sGAdwQdxVTjG69Up3AZmETyjT2LGdTRRR3JJGTwX13x6YQtChpxHjHako2CTkmZ1DmBt6Ry7CFBv5" target="_blank" rel="noopener">Finalized launch</a><a href="https://pump.fun/coin/6qQXzxPHZRmqvWFJX5bcFyLq7Uomb5rwRJZ8teohUgU4" target="_blank" rel="noopener">View on pump.fun</a></div>
-    </div>
     <div class="preview-bar" id="previewBar" hidden><strong>Historical preview &middot; BEAT/SOL</strong><button id="replay" type="button" disabled>Replay trades</button><a href="/">Exit preview</a></div>
     <div class="tf" id="tf" role="group" aria-label="Candle size"><button type="button" data-tf="1" aria-pressed="true">1s</button><button type="button" data-tf="5">5s</button><button type="button" data-tf="15">15s</button><button type="button" data-tf="30">30s</button><button type="button" data-tf="60">1m</button><button type="button" data-tf="180">3m</button><button type="button" data-tf="300">5m</button><button type="button" data-tf="900">15m</button><button type="button" data-tf="3600">1h</button><button type="button" data-tf="all">All</button></div>
     <div id="chartMessage" class="chart-empty"><strong>Awaiting market data</strong><a id="testLink" href="?market=test" hidden>TEST Coin &middot; View mainnet launch</a><a id="previewLink" href="?view=chart-preview" hidden>Preview chart with recorded trades</a></div>

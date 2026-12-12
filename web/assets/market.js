@@ -1,12 +1,12 @@
 import { loadTrades, addTrades, units } from "./candles.js?v=preview1";
-const isTestMarket = new URLSearchParams(location.search).get("market") === "test";
+const selectedMarket = new URLSearchParams(location.search).get("market");
+const isTestMarket = selectedMarket === "test" || (!selectedMarket && !document.body.dataset.mint);
 const testMarket = document.getElementById("testMarket");
 const mint = isTestMarket ? testMarket.dataset.mint : document.body.dataset.mint;
 const symbol = isTestMarket ? "TEST" : "$HERTZ";
 const venue = isTestMarket ? "pump.fun" : "PumpSwap";
+testMarket.hidden = !isTestMarket;
 if (isTestMarket) {
-  testMarket.hidden = false;
-  document.body.classList.add("test-terminal");
   document.title = "TEST Coin | Hertzline";
   document.getElementById("reserveView").hidden = true;
 }
