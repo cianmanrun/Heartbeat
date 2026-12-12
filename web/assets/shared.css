@@ -36,3 +36,15 @@ nav a[aria-current="page"] { color:var(--fg); }
   .dashboard .foot { white-space:normal; height:auto; min-height:40px; }
 }
 .act a.btn { display:inline-flex; align-items:center; justify-content:center; }
+
+.chart-empty { z-index:1; }
+.chart-empty a, .preview-bar a { pointer-events:auto; text-decoration:underline; text-underline-offset:3px; }
+.chart-empty a, .preview-bar { font:12px var(--mono); color:var(--muted); }
+.preview-bar { position:absolute; top:48px; left:var(--pad); right:12px; z-index:2; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.preview-bar strong { color:var(--fg); }
+.preview-bar button { font:inherit; }
+body[data-preview] #cv { top:90px; height:calc(100% - 90px); }
+@media (max-width:680px) {
+  .preview-bar { top:65px; }
+  body[data-preview] #cv { top:115px; height:calc(100% - 115px); }
+}

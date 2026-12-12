@@ -1,4 +1,4 @@
-import { loadTrades, addTrades, units } from "./candles.js?v=official1";
+import { loadTrades, addTrades, units } from "./candles.js?v=preview1";
 const mint = document.body.dataset.mint;
 const symbol = "$HERTZ";
 const quote = "SOL";
@@ -268,4 +268,5 @@ if (mint) {
   officialPool();
 } else {
   status("Awaiting token launch");
+  el("previewLink").hidden = false;
 }

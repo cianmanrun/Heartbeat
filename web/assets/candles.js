@@ -741,7 +741,7 @@ function on(e) {
   ((Ot = e), Ut(t, e), requestAnimationFrame(on));
 }
 function updateAge() {
-  if (!l || document.body.dataset.reserve === "true") return;
+  if (!l || document.body.dataset.reserve === "true" || document.body.dataset.preview) return;
   const age = Math.max(0, (Date.now() - D[l - 1]) / 1000);
   const text = age > 999 ? ">999" : age.toFixed(2);
   const split = text.includes(".") ? text.length - 1 : text.length;
@@ -753,7 +753,12 @@ export function units(base, quote) {
   Le = base;
   Ye = quote;
 }
+let drawing = false;
 export function loadTrades(trades) {
+  if (!drawing && trades.length) {
+    requestAnimationFrame(on);
+    drawing = true;
+  }
   l = 0;
   H = 0;
   Be = "";
@@ -788,7 +793,7 @@ export function addTrades(trades) {
   for (const trade of trades) record(trade, true);
   M.dataset.trades = String(l);
 }
-if (document.body.dataset.mint) requestAnimationFrame(on);
+
 
 en.addEventListener("click", (event) => {
   const hash = event.target.closest(".r")?.dataset.signature;
