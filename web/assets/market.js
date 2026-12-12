@@ -1,4 +1,4 @@
-import { loadTrades, addTrades, units } from "./candles.js?v=stream2";
+import { loadTrades, addTrades, units } from "./candles.js?v=rightfeed1";
 const mint = document.body.dataset.mint;
 const symbol = mint ? "$HERTZ" : "SOL";
 const quote = mint ? "SOL" : "USD";
@@ -28,6 +28,7 @@ units(symbol, quote);
 set("fhT", pair + " trades");
 function status(message) {
   set("marketStatus", message);
+  set("fhT", pair + " trades · " + message);
 }
 
 function counters() {
@@ -137,7 +138,7 @@ function reconcile(trades) {
   counters();
 }
 async function read(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw Error(String(r.status));
   return r.json();
 }

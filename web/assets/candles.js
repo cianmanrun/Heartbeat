@@ -322,7 +322,6 @@ var ot = (e) => (Ye === "USD" ? "$" : "") + Number(e.toPrecision(6)),
       De(t.getHours()) + ":" + De(t.getMinutes()) + ":" + De(t.getSeconds())
     );
   },
-  Zt = -1,
   L = -1,
   Ft = 0,
   Lt = (e) => {
@@ -448,8 +447,7 @@ function Ln(e, t) {
     s >= d && s <= a && (ve = s);
   }
   if (
-    ((Zt = L >= 0 ? -1 : ve),
-    ve >= 0 &&
+    (ve >= 0 &&
       ((i.globalAlpha = L >= 0 ? 0.11 : 0.07),
       (i.fillStyle = A.fg),
       i.fillRect(Math.round(r(ve) - u / 2), 0, Math.ceil(u), j - 4),
@@ -624,7 +622,7 @@ function nt(e, t, n) {
 var Be = "";
 function En() {
   let e = Math.max(1, Math.min(mt, Math.floor(en.clientHeight / 26))),
-    t = L >= 0 ? zt(L) : Zt,
+    t = L >= 0 ? zt(L) : -1,
     n =
       (t >= 0
         ? "c" + U[t] + ":" + Se[t] + (L >= 0 ? "L" : "")
@@ -646,7 +644,7 @@ function En() {
     ((Dt.hidden = !0),
       (ft.hidden = !1),
       (ut.hidden = !1),
-      Re(ft, jt(U[t] * E)),
+      Re(ft, "Candle " + jt(U[t] * E)),
       Re(ut, ot(ze[t] * Ee) + " \u2192 " + ot(K[t] * Ee)),
       (ht.hidden = L < 0));
   } else {
@@ -737,7 +735,7 @@ function Ut(e, t) {
   (Qe > 0 && t - _t > 70 && (xn(Qe), (Qe = 0), (_t = t)),
     updateAge(),
     Ln(e, t),
-    (m && m.moved) || En());
+    En());
 }
 function on(e) {
   let t = Math.min(64, e - Ot);
