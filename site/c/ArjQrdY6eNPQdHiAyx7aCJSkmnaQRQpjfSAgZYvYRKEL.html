@@ -1,0 +1,174 @@
+<!doctype html>
+<html data-archive="1" lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heartbeat</title>
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* The coin page. One screen: header, live counters, the candles drawn straight on the page background, the trades feed.
+     The chart is calm by design: the price scale holds still until the price nears its edge, a young chart grows left to
+     right without moving what is already drawn, nothing moves while the pointer rests on the chart, and the view can be
+     dragged freely, also past the newest candle. No explanatory copy. */
+  @font-face { font-family: "Geist"; src: url(/fonts/geist.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Geist Mono"; src: url(/fonts/geist-mono.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root {
+    --bg: #0a0a0b; --fg: #f2f3f4; --muted: #868b94; --faint: #555a63; --hair: #24272c; --hb: #f2f3f4; --hbup: #f2f3f4; --hbdown: #7d838d;
+    --up: #22ab94; --down: #f23645; --burn: #ff7a3d;
+    --heart: var(--fg); /* the colour of the heart itself: the mark, the cover, the beat timer */
+    --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
+    --pad: clamp(18px, 3vw, 44px);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); }
+  body { font: 14px/1.4 var(--sans); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; height: 100dvh; overflow: hidden; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  .top { display: flex; align-items: center; gap: 36px; height: 64px; padding: 0 var(--pad); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; letter-spacing: -0.01em; }
+  .mark { width: 24px; height: 24px; display: grid; place-items: center; color: var(--heart); }
+  .mark svg { width: 24px; height: 24px; display: block; overflow: visible; fill: currentColor; }
+  .mark svg * { transform-box: fill-box; transform-origin: center; }
+  nav { display: flex; gap: 28px; color: var(--muted); }
+  nav a:hover { color: var(--fg); }
+  .ca { margin-left: auto; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 11px; border: 1px solid var(--hair); border-radius: 8px; font: 12px var(--mono); color: var(--muted); }
+  .ca b { color: var(--fg); font-weight: 500; }
+  .ca:hover { color: var(--fg); }
+  .ca.copied { color: var(--fg); border-color: #3a3f46; } .ca.copied span { color: var(--up, #1db37e); }
+  .ca svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+  .stats { display: flex; align-items: flex-end; gap: clamp(28px, 5.5vw, 88px); padding: 12px var(--pad) 4px; flex-wrap: wrap; }
+  .stat { display: grid; gap: 5px; min-width: 0; }
+  .k { font-size: 13px; color: var(--muted); }
+  .v { font: 500 clamp(28px, 3.5vw, 52px)/1 var(--mono); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .v b { font: inherit; display: inline-block; text-align: center; }
+  .v .f { color: var(--muted); }
+  .v .u { font-size: 0.36em; letter-spacing: 0; color: var(--muted); margin-left: 0.5em; }
+  .burn .v .i { color: var(--burn); }
+  .s { font: 13px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* the next beat: the time Heartbeat still waits for someone to trade. Any trade sets it back to one second; at zero
+     Heartbeat trades. Five segments under the number are the slots of that second. */
+  .beat { margin-left: auto; }
+  .pips { display: flex; gap: 3px; align-items: center; height: 18px; }
+  .pips i { width: 24px; height: 3px; border-radius: 1px; background: var(--heart); opacity: 0.2; }
+  .pips i.on { opacity: 1; }
+  /* a heart that does not beat yet (or rests): what it still needs in creator fees, in place of the countdown */
+  .stat.beat .wv { display: none; }
+  .stat.beat.wait .nb, .stat.beat.wait .pips { display: none; }
+  .stat.beat.wait .wv { display: flex; }
+  .stat.beat.wait div.s.wv { display: block; text-align: right; }
+  .wbar { height: 3px; width: 100%; min-width: 132px; border-radius: 1px; background: var(--hair); overflow: hidden; }
+  .wbar b { display: block; height: 100%; width: 0; background: var(--heart); transition: width .6s ease; }
+
+  .main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: 0; }
+  .chart { position: relative; min-height: 260px; contain: layout paint; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  #cv.on { cursor: pointer; } #cv.drag { cursor: grabbing; }
+  .tf { position: absolute; left: var(--pad); top: 2px; display: flex; gap: 2px; font: 12px var(--mono); color: var(--muted); z-index: 2; }
+  .tf button { height: 24px; padding: 0 7px; border-radius: 6px; }
+  .tf button:hover { color: var(--fg); }
+  .tf button[aria-pressed="true"] { color: var(--fg); background: var(--hair); }
+
+  /* trades: live by default; one candle's trades while the pointer is on that candle; a click keeps it */
+  .feed { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; padding: 0 var(--pad) 0 8px; font: 12px var(--mono); font-variant-numeric: tabular-nums; contain: layout paint; }
+  .fh { display: flex; align-items: center; gap: 10px; height: 30px; color: var(--muted); white-space: nowrap; }
+  .fh .ttl { font: 13px var(--sans); }
+  .fh b { color: var(--fg); font-weight: 500; }
+  .fh .x { margin-left: auto; height: 22px; padding: 0 8px; border: 1px solid var(--hair); border-radius: 6px; font: 12px var(--sans); color: var(--fg); }
+  .fh .x:hover { background: var(--hair); }
+  .fl { overflow: hidden; }
+  .r { display: grid; grid-template-columns: 86px 126px minmax(0, 1fr) 46px; align-items: center; gap: 8px; height: 26px; white-space: nowrap; color: var(--muted); }
+  .r .t i { font-style: normal; color: var(--faint); }
+  .r .w { display: flex; align-items: center; gap: 7px; font: 12px var(--sans); }
+  .r .w svg, .legend svg { width: 10px; height: 10px; fill: var(--hb); display: block; flex: none; }
+  .r .w .ic { width: 10px; flex: none; }
+  .r .a, .r .p { text-align: right; }
+  .r.hb { color: var(--fg); }
+  .r .p { color: var(--faint); }
+  .buy { color: var(--up); } .sell { color: var(--down); } .bn { color: var(--burn); }
+
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 20px; height: 40px; padding: 0 var(--pad); font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+  .legend { display: flex; gap: 20px; align-items: center; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend .hbc { width: 6px; height: 11px; background: var(--hbup); display: block; }
+  .legend .hbc.dn { background: var(--hbdown); margin-left: -4px; }
+  .links { display: flex; gap: 20px; }
+  .links a:hover { color: var(--fg); }
+  .pw { color: var(--faint, #555a63); font-size: 11px; opacity: .8; } .pw b { color: inherit; font-weight: 400; } a.pw:hover { color: var(--muted); opacity: 1; }
+
+  /* the veil: the page starts under a dark cover with the beating mark; the cover lifts when the page has data (see src/veil.ts).
+     Without scripts the last rule lifts it by itself. */
+  #veil { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--bg); transition: opacity 0.26s ease-in-out; animation: veil-out 0.25s ease-out 4s forwards; }
+  #veil svg { width: 46px; height: 46px; display: block; overflow: visible; fill: var(--heart); }
+  #veil rect { transform-box: fill-box; transform-origin: center; animation: veil-beat 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) infinite; animation-delay: calc(var(--k) * 28ms); }
+  @keyframes veil-beat { 0%, 52%, 100% { transform: scaleY(1); } 12% { transform: scaleY(1.34); } 26% { transform: scaleY(1); } 38% { transform: scaleY(1.16); } }
+  @keyframes veil-out { to { opacity: 0; visibility: hidden; } }
+  html.ready #veil { opacity: 0; pointer-events: none; }
+  html.ready:not(.leaving) #veil rect { animation: none; }
+  html.leaving #veil { opacity: 1; visibility: visible; pointer-events: auto; animation: none; transition: opacity 0.16s ease-in-out; }
+  @media (prefers-reduced-motion: reduce) { #veil { transition: none; } #veil rect { animation: none; } }
+
+  @media (max-width: 980px) {
+    nav { display: none; } .stats { gap: 16px 26px; } .legend span:nth-child(n+4) { display: none; } .links { display: none; }
+    .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 168px; } .feed { padding-left: var(--pad); }
+  }
+</style>
+<link rel="modulepreload" href="/app.js">
+</head>
+<body>
+<div id="veil" aria-hidden="true"><svg viewBox="0 0 24 24"><rect style="--k:3" x="1.6" y="7.2" width="2.2" height="5.4" rx="1.1"/><rect style="--k:2" x="4.7" y="4.6" width="2.2" height="11.2" rx="1.1"/><rect style="--k:1" x="7.8" y="3.8" width="2.2" height="14.6" rx="1.1"/><rect style="--k:0" x="10.9" y="6.4" width="2.2" height="15" rx="1.1"/><rect style="--k:1" x="14" y="3.8" width="2.2" height="14.6" rx="1.1"/><rect style="--k:2" x="17.1" y="4.6" width="2.2" height="11.2" rx="1.1"/><rect style="--k:3" x="20.2" y="7.2" width="2.2" height="5.4" rx="1.1"/></svg></div>
+<header class="top">
+  <a class="brand" href="/" aria-label="Heartbeat">
+    <span class="mark" id="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="b" data-k="3" x="1.6" y="7.2" width="2.2" height="5.4" rx="1.1"/><rect class="b" data-k="2" x="4.7" y="4.6" width="2.2" height="11.2" rx="1.1"/><rect class="b" data-k="1" x="7.8" y="3.8" width="2.2" height="14.6" rx="1.1"/><rect class="b" data-k="0" x="10.9" y="6.4" width="2.2" height="15" rx="1.1"/><rect class="b" data-k="1" x="14" y="3.8" width="2.2" height="14.6" rx="1.1"/><rect class="b" data-k="2" x="17.1" y="4.6" width="2.2" height="11.2" rx="1.1"/><rect class="b" data-k="3" x="20.2" y="7.2" width="2.2" height="5.4" rx="1.1"/></svg></span>
+    <span>Heartbeat</span>
+  </a>
+  <nav aria-label="Main">
+    <a href="/use">Use Heartbeat</a>
+    <a href="/coins">Coins</a>
+  </nav>
+  <button class="ca" id="ca" type="button" title="Copy contract address"><b id="caSym">$BEAT</b><span id="caAddr"></span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg></button>
+</header>
+
+<section class="stats" aria-label="Live totals">
+  <div class="stat"><div class="k">Creator fees</div><div class="v"><span class="i" id="feeI">0.00</span><span class="f" id="feeF">000</span><span class="u" id="feeU">SOL</span></div><div class="s" id="feeS">$0.00</div></div>
+  <div class="stat"><div class="k">Volume by Heartbeat</div><div class="v"><span class="i" id="volI">0</span><span class="f" id="volF">.000</span><span class="u" id="volU">SOL</span></div><div class="s" id="volS">$0</div></div>
+  <div class="stat burn"><div class="k">Burned</div><div class="v"><span class="i" id="burnI">0.00</span><span class="f" id="burnF">00</span><span class="u">%</span></div><div class="s" id="burnS">0</div></div>
+  <div class="stat sup"><div class="k">Total supply</div><div class="v"><span class="i" id="supI">1,000</span><span class="f" id="supF">.000</span><span class="u">M</span></div><div class="s" id="supS">&nbsp;</div></div>
+  <div class="stat beat" id="beatStat"><div class="k" id="nbK">Next beat</div><div class="v nb"><span class="i" id="nbI">1.0</span><span class="f" id="nbF">0</span><span class="u">s</span></div><div class="pips" id="tm" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="v wv"><span class="i" id="bwV">0.0000</span><span class="u" id="bwU">SOL</span></div><div class="s wv" id="bwS"></div><i class="wbar wv" aria-hidden="true"><b id="bwBar"></b></i></div>
+</section>
+
+<div class="main">
+  <section class="chart">
+    <div class="tf" id="tf" role="group" aria-label="Candle size"><button type="button" data-tf="1" aria-pressed="true">1s</button><button type="button" data-tf="5">5s</button><button type="button" data-tf="15">15s</button><button type="button" data-tf="30">30s</button><button type="button" data-tf="60">1m</button><button type="button" data-tf="180">3m</button><button type="button" data-tf="300">5m</button><button type="button" data-tf="900">15m</button><button type="button" data-tf="3600">1h</button><button type="button" data-tf="all">All</button></div>
+    <canvas id="cv" aria-label="Live candle chart"></canvas>
+  </section>
+  <aside class="feed" aria-label="Trades">
+    <div class="fh"><span class="ttl" id="fhT">Trades</span><b id="fhC" hidden></b><span id="fhP" hidden></span><button class="x" id="fhX" type="button" hidden>Back to live</button></div>
+    <div class="fl" id="fl"></div>
+  </aside>
+</div>
+
+<footer class="foot">
+  <div class="legend">
+    <span><i class="hbc"></i><i class="hbc dn"></i>Heartbeat only</span>
+    <span><svg viewBox="0 0 10 10"><path d="M5 1.2 9.4 8.6H.6z"/></svg>Buy</span>
+    <span><svg viewBox="0 0 10 10"><path d="M5 .6 9.4 6.4H.6z"/><rect x=".6" y="8" width="8.8" height="1.5"/></svg>Support</span>
+    <span><svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="2.2"/></svg>Step</span>
+    <span><svg viewBox="0 0 10 10"><path d="M5 8.8 9.4 1.4H.6z"/></svg>Return</span>
+    <span><svg viewBox="0 0 10 10"><path d="M5 .6 9.4 5 5 9.4.6 5z" style="fill:var(--burn)"/></svg>Burn</span>
+  </div>
+  <div class="links"><a id="lnWallet" href="#" target="_blank" rel="noopener" hidden>MM wallet</a><a id="lnX" href="#" target="_blank" rel="noopener">X</a><span id="marketStatus"></span><a href="?live=1">Live market</a> <a href="/archive">Snapshot · 156 coins</a> <a href="https://hrtbt.fun/c/ArjQrdY6eNPQdHiAyx7aCJSkmnaQRQpjfSAgZYvYRKEL" target="_blank" rel="noopener">Live site</a> <a class="pw" href="https://www.helius.dev/laserstream" target="_blank" rel="noopener">powered by <b>LaserStream</b></a></div>
+</footer>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

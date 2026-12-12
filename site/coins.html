@@ -1,0 +1,101 @@
+<!doctype html>
+<html data-archive="1" lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coins on Heartbeat</title>
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Coins on Heartbeat: every coin that runs on Heartbeat as a small live chart with its own beating mark (src/wall.ts).
+     The look is the Use Heartbeat page's: the same dark variables, header, type and foot. */
+  @font-face { font-family: "Geist"; src: url(/fonts/geist.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Geist Mono"; src: url(/fonts/geist-mono.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root {
+    --bg: #0a0a0b; --fg: #f2f3f4; --muted: #868b94; --faint: #555a63; --hair: #24272c; --hb: #f2f3f4;
+    --up: #22ab94; --down: #f23645; --burn: #ff7a3d; --heart: var(--fg);
+    --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
+    --pad: clamp(18px, 3vw, 44px);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body { font: 14px/1.4 var(--sans); min-height: 100dvh; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  [hidden] { display: none !important; }
+
+  .top { display: flex; align-items: center; gap: 36px; height: 64px; padding: 0 var(--pad); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; letter-spacing: -0.01em; }
+  .mark { width: 24px; height: 24px; display: grid; place-items: center; color: var(--hb); }
+  .mark svg { width: 24px; height: 24px; display: block; overflow: visible; fill: currentColor; }
+  nav { display: flex; gap: 28px; color: var(--muted); white-space: nowrap; }
+  nav a:hover, nav a[aria-current] { color: var(--fg); }
+
+  .coins { max-width: 1560px; padding: 14px var(--pad) 96px; }
+  h1 { margin: 10px 0 46px; font: 500 clamp(30px, 3.7vw, 54px)/1.04 var(--sans); letter-spacing: -0.035em; }
+  .note { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .pw { display: block; width: fit-content; margin: 48px 0 0 auto; text-align: right; font-size: 11px; color: var(--faint); opacity: .8; text-decoration: none; } .pw b { color: inherit; font-weight: 400; } a.pw:hover { color: var(--muted); opacity: 1; }
+  /* the foot: X and "powered by", small and faint at the lower right */
+  .foot { display: flex; justify-content: flex-end; align-items: baseline; gap: 18px; margin: 76px 0 0; } .foot .pw { margin: 0; }
+  .foot > a:not(.pw) { font-size: 11px; color: var(--faint); opacity: .8; } .foot > a:not(.pw):hover { color: var(--muted); opacity: 1; }
+
+  /* the tiles: no cards, each coin is its name, its cap, its chart and three totals; the mark beats on Heartbeat's trades */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 48px 60px; }
+  .tile { display: grid; gap: 10px; min-width: 0; }
+  .tile .th { display: flex; align-items: baseline; gap: 9px; white-space: nowrap; min-width: 0; }
+  .tile .tm { width: 15px; height: 15px; flex: none; align-self: center; }
+  .tile .tm svg { width: 15px; height: 15px; display: block; overflow: visible; fill: var(--heart); }
+  .tile .tm rect { transform-box: fill-box; transform-origin: center; }
+  .tile b { font: 500 16px var(--sans); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; }
+  .tile i { font: 12px var(--mono); font-style: normal; color: var(--muted); }
+  .tile .cap { margin-left: auto; font: 500 15px var(--mono); font-variant-numeric: tabular-nums; }
+  .tile .tc { height: 112px; }
+  .tile canvas { width: 100%; height: 100%; display: block; }
+  .tile .tx { display: flex; gap: 18px; font: 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; overflow: hidden; }
+  .tile .tx .b { color: var(--burn); }
+  .tile:hover b { text-decoration: underline; text-underline-offset: 4px; }
+
+  @media (max-width: 860px) { .coins { padding-top: 6px; } h1 { margin-bottom: 30px; } .tiles { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 420px) { .top { gap: 16px; } nav { gap: 16px; } }
+  /* the veil: the page starts under a dark cover with the beating mark; the cover lifts when the page has data (see src/veil.ts).
+     Without scripts the last rule lifts it by itself. */
+  #veil { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--bg); transition: opacity 0.26s ease-in-out; animation: veil-out 0.25s ease-out 4s forwards; }
+  #veil svg { width: 46px; height: 46px; display: block; overflow: visible; fill: var(--heart, var(--fg)); }
+  #veil rect { transform-box: fill-box; transform-origin: center; animation: veil-beat 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) infinite; animation-delay: calc(var(--k) * 28ms); }
+  @keyframes veil-beat { 0%, 52%, 100% { transform: scaleY(1); } 12% { transform: scaleY(1.34); } 26% { transform: scaleY(1); } 38% { transform: scaleY(1.16); } }
+  @keyframes veil-out { to { opacity: 0; visibility: hidden; } }
+  html.ready #veil { opacity: 0; pointer-events: none; }
+  html.ready:not(.leaving) #veil rect { animation: none; }
+  html.leaving #veil { opacity: 1; visibility: visible; pointer-events: auto; animation: none; transition: opacity 0.16s ease-in-out; }
+  @media (prefers-reduced-motion: reduce) { #veil { transition: none; } #veil rect { animation: none; } }
+</style>
+<link rel="modulepreload" href="/coins.js">
+</head>
+<body>
+<div id="veil" aria-hidden="true"><svg viewBox="0 0 24 24"><rect style="--k:3" x="1.6" y="7.2" width="2.2" height="5.4" rx="1.1"/><rect style="--k:2" x="4.7" y="4.6" width="2.2" height="11.2" rx="1.1"/><rect style="--k:1" x="7.8" y="3.8" width="2.2" height="14.6" rx="1.1"/><rect style="--k:0" x="10.9" y="6.4" width="2.2" height="15" rx="1.1"/><rect style="--k:1" x="14" y="3.8" width="2.2" height="14.6" rx="1.1"/><rect style="--k:2" x="17.1" y="4.6" width="2.2" height="11.2" rx="1.1"/><rect style="--k:3" x="20.2" y="7.2" width="2.2" height="5.4" rx="1.1"/></svg></div>
+<header class="top">
+  <a class="brand" href="/" aria-label="Heartbeat">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="1.6" y="7.2" width="2.2" height="5.4" rx="1.1"/><rect x="4.7" y="4.6" width="2.2" height="11.2" rx="1.1"/><rect x="7.8" y="3.8" width="2.2" height="14.6" rx="1.1"/><rect x="10.9" y="6.4" width="2.2" height="15" rx="1.1"/><rect x="14" y="3.8" width="2.2" height="14.6" rx="1.1"/><rect x="17.1" y="4.6" width="2.2" height="11.2" rx="1.1"/><rect x="20.2" y="7.2" width="2.2" height="5.4" rx="1.1"/></svg></span>
+    <span>Heartbeat</span>
+  </a>
+  <nav aria-label="Main">
+    <a href="/use">Use Heartbeat</a>
+    <a href="/coins" aria-current="page">Coins</a>
+  </nav>
+</header>
+
+<main class="coins">
+  <h1>Coins on Heartbeat</h1>
+  <p class="note" id="noCoins" hidden>No coins yet.</p>
+  <div class="tiles" id="tiles"></div>
+  <div class="foot"><a href="#" target="_blank" rel="noopener" title="Heartbeat on X">X</a><a href="/archive">Snapshot · 156 coins</a> <a href="https://hrtbt.fun/coins" target="_blank" rel="noopener">Live site</a> <a class="pw" href="https://www.helius.dev/laserstream" target="_blank" rel="noopener">powered by <b>LaserStream</b></a></div>
+</main>
+<script>document.documentElement.classList.add("ready")</script>
+<script type="module" src="/coins.js"></script>
+</body>
+</html>
