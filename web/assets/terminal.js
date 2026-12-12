@@ -1,7 +1,7 @@
 if (new URLSearchParams(location.search).get("view") === "chart-preview") {
   await import("./chart-preview.js");
 } else if (!document.body.dataset.mint) {
-  await import("./beat-market.js?v=feedtitle1");
+  await import("./beat-market.js?v=wallet1");
 } else {
-  await import("./market.js?v=preview1");
+  await import("./market.js?v=wallet1");
 }

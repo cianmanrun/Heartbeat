@@ -87,6 +87,7 @@ function counters() {
   }
   document.querySelector(".nb .u").textContent = reserve ? "" : "s";
 }
+el("reserveView").hidden = false;
 el("reserveView").onclick = () => {
   reserve = !reserve;
   document.body.dataset.reserve = String(reserve);

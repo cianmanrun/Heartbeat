@@ -6,9 +6,9 @@
 <link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
 <link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/index.css?v=terminal2"><link rel="stylesheet" href="/assets/shared.css?v=header-pulse">
+<link rel="stylesheet" href="/assets/index.css?v=terminal2"><link rel="stylesheet" href="/assets/shared.css?v=wallet1">
 <script defer src="/assets/navigation.js"></script>
-<script type="module" src="/assets/terminal.js?v=feedtitle1"></script>
+<script type="module" src="/assets/terminal.js?v=wallet1"></script>
 </head><body class="dashboard" data-mint="{{officialMint}}">
 <!--header-->
 <section class="stats" aria-label="Live totals">
@@ -17,7 +17,7 @@
   <div class="stat burn"><div class="k">24h high</div><div class="v"><span class="i" id="burnI">&mdash;</span><span class="f" id="burnF"></span><span class="u" id="highUnit">SOL</span></div><div class="s" id="burnS">&nbsp;</div></div>
   <div class="stat sup"><div class="k">24h low</div><div class="v"><span class="i" id="supI">&mdash;</span><span class="f" id="supF"></span><span class="u" id="lowUnit">SOL</span></div><div class="s" id="supS">&nbsp;</div></div>
   <div class="stat beat" id="beatStat"><div class="k" id="nbK">Since last trade</div><div class="v nb"><span class="i" id="nbI">&mdash;</span><span class="f" id="nbF"></span><span class="u">s</span></div><div class="pips" id="tm" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="v wv"><span class="i" id="bwV">&mdash;</span><span class="u" id="bwU">SOL</span></div><div class="s wv" id="bwS"></div><i class="wbar wv" aria-hidden="true"><b id="bwBar"></b></i></div>
+    <div class="v wv"><span class="i" id="bwV">&mdash;</span><span class="u" id="bwU">SOL</span></div><div class="s wv" id="bwS"></div><i class="wbar wv" aria-hidden="true"><b id="bwBar"></b></i><button id="reserveView" type="button" aria-pressed="false" hidden>Reserve</button></div>
 </section>
 
 <div class="main">
@@ -37,6 +37,6 @@
   <div class="legend">
     <span><i class="hbc"></i><i class="hbc dn"></i>Trade volume</span>
     <span><svg viewBox="0 0 10 10"><path d="M5 1.2 9.4 8.6H.6z"/></svg>Buy</span><span><svg viewBox="0 0 10 10"><path d="M5 8.8 9.4 1.4H.6z"/></svg>Sell</span><span id="marketStatus" role="status">Connecting</span></div>
-  <div class="links"><button id="reserveView" type="button" aria-pressed="false">Reserve</button><a href="/docs/">Docs</a></div>
+  <a class="mm-wallet" href="https://solscan.io/account/Cj2xZPNrcULHUMmBWjrRvBi3NXCcs8obUE2Sk9TQSnaL" target="_blank" rel="noopener noreferrer">MM Wallet: <span>Cj2xZPNrcULHUMmBWjrRvBi3NXCcs8obUE2Sk9TQSnaL</span></a>
 </footer>
 </body></html>
