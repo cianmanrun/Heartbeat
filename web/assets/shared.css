@@ -1,5 +1,15 @@
 /* Additions for the project identity and the two navigation entries. */
-.mark img, #veil img { display:block; object-fit:contain; }
+#veil svg { width: 54px; height: auto; fill: var(--fg); }
+#veil path {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: veil-beat .9s cubic-bezier(.2,.7,.2,1) infinite;
+  animation-delay: calc(var(--k) * 14ms);
+}
+html.ready:not(.leaving) #veil path { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #veil { display: none; }
+}
 .brand-links { margin-left:auto; display:flex; align-items:center; gap:12px; flex:none; }
 .brand-links .ca { display:inline-flex; align-items:center; gap:8px; height:34px; padding:0 11px; border:1px solid var(--hair); border-radius:8px; font:12px var(--mono); color:var(--muted); white-space:nowrap; }
 .brand-links .ca b { color:var(--fg); font-weight:500; }
