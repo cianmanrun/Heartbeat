@@ -76,3 +76,5 @@
 .coin-info dd {margin:0;overflow-wrap:anywhere;}
 .coin-info a:hover,.expanded>a:hover {text-decoration:underline;}
 @media(max-width:560px){.bar{flex-wrap:wrap;gap:12px;}.bar input{width:100%;order:3;}.tile .th{gap:6px;}.tile .cap{font-size:13px;}.coin-info{gap:10px;}}
+
+.tile .th .wallet-mark {width:20px;height:10px;max-width:20px;max-height:10px;}

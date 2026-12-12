@@ -1,3 +1,4 @@
+import {drawMarkers} from "./coin-markers.js";
 const id=new URLSearchParams(location.search).get("mint")||"";
 const valid=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(id);
 const $=id=>document.getElementById(id);
@@ -5,6 +6,7 @@ const fmt=(v,n=3)=>v==null||!Number.isFinite(v)?"—":v.toLocaleString("en-US",{
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
 const intervals=[1,5,15,30,60,180,300,900,3600,0];
 let interval=0,coin=null,trades=null,only=false,pointer=null,busy=false;
+let operations=[];
 const cv=$("cv"),ctx=cv.getContext("2d");
 function message(text){$("chartMessage").hidden=!text;$("chartMessage").firstElementChild.textContent=text;}
 function capForTrade(t){return coin?.supply&&t.rawTokens>0?t.sol*Number(coin.supply)/t.rawTokens:null;}
@@ -24,9 +26,13 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const data=points();if(!data.length)return;
   const left=w<520?18:40,right=w-76,top=65,bottom=h-29;
-  const values=data.map(p=>p.v),low=Math.min(...values),high=Math.max(...values),pad=Math.max((high-low)*.12,Math.abs(high)*.001,1e-10);
+  const swaps=(trades||[]).map(t=>({...t,type:t.buy?"buy":"sell",value:capForTrade(t)})).filter(e=>Number.isFinite(e.value));
+  const first=coin.points?.[0]?.[0]??data[0].t;
+  const events=[...operations.filter(e=>e.time>=first-300000),...swaps];
+  const values=data.map(p=>p.v).concat(swaps.map(t=>t.value)),low=Math.min(...values),high=Math.max(...values),pad=Math.max((high-low)*.12,Math.abs(high)*.001,1e-10);
   const lo=low-pad,hi=high+pad;
-  const t0=data[0].t,t1=data.at(-1).t;
+  const times=events.map(e=>e.time);
+  const t0=Math.min(data[0].t,...times),t1=Math.max(data.at(-1).t,...times);
   const x=t=>t0===t1?(left+right)/2:left+(right-left)*(t-t0)/(t1-t0);
   const y=v=>bottom-(bottom-top)*(v-lo)/(hi-lo);
   ctx.font='11px "Geist Mono",monospace';ctx.fillStyle="#868b94";ctx.lineWidth=1;
@@ -34,10 +40,10 @@ function draw(){
   for(let i=0;i<(w<540?2:4);i++){const f=i/(w<540?1:3);if(t0===t1&&i)break;ctx.textAlign=i===0?"left":"right";ctx.fillText(clock(t0+(t1-t0)*f),left+(right-left)*f,h-8);}ctx.textAlign="left";
   ctx.fillText("Implied market cap · SOL",left,top-12);
   const line=new Path2D();data.forEach((p,i)=>i?line.lineTo(x(p.t),y(p.v)):line.moveTo(x(p.t),y(p.v)));
-  const fill=new Path2D(line);fill.lineTo(x(t1),bottom);fill.lineTo(x(t0),bottom);fill.closePath();
+  const fill=new Path2D(line);fill.lineTo(x(data.at(-1).t),bottom);fill.lineTo(x(data[0].t),bottom);fill.closePath();
   const grad=ctx.createLinearGradient(0,top,0,bottom);grad.addColorStop(0,"rgba(228,235,245,.24)");grad.addColorStop(1,"rgba(228,235,245,.015)");
   ctx.fillStyle=grad;ctx.fill(fill);ctx.strokeStyle="#e4ebf5";ctx.lineWidth=1.6;ctx.stroke(line);
-  for(const p of data){if(!p.trade||(only&&!p.trade.operator))continue;ctx.fillStyle=p.trade.buy?"#22ab94":"#f23645";ctx.beginPath();ctx.arc(x(p.t),y(p.v),3.5,0,Math.PI*2);ctx.fill();}
+  drawMarkers(events,x,y,bottom-12,left,right,only);
   const pt=pointer==null?data.at(-1):data.reduce((a,b)=>Math.abs(x(b.t)-pointer)<Math.abs(x(a.t)-pointer)?b:a);
   ctx.fillStyle="#f2f3f4";ctx.beginPath();ctx.arc(x(pt.t),y(pt.v),3,0,Math.PI*2);ctx.fill();
   if(pointer!=null){const str=clock(pt.t)+" · "+fmt(pt.v,6)+" SOL",sw=ctx.measureText(str).width;const px=Math.max(left,Math.min(right-sw-12,x(pt.t)-sw/2));
@@ -90,7 +96,7 @@ async function update(){
     const res=await fetch("https://hertzline-market-feed.vercel.app/api/creator?action=terminal&mint="+id,{signal:AbortSignal.timeout(25000)});
     if(res.status===404){message("Launch not found");return;}if(!res.ok)throw Error();
     const data=await res.json();if(data.coin.mint!==id)throw Error();
-    coin=data.coin;trades=data.trades;render();
+    coin=data.coin;trades=data.trades;operations=data.events||[];render();
   }catch{if(!coin)message("Market unavailable. Retrying…");else $("feedScope").textContent="Updates delayed";}
   finally{busy=false;}
 }
