@@ -14,7 +14,7 @@ function usage() {
   const recent=readReceipts().filter(r=>r.time>Date.now()-86400000);
   return {count:recent.length,used:recent.reduce((sum,r)=>sum+r.budget,0)};
 }
-async function reconcile(rpc) {
+async function reconcile(rpc,approvedMint) {
   if (!fs.existsSync(pending)) return null;
   const p=JSON.parse(fs.readFileSync(pending,"utf8"));
   const {value:[status]}=await rpc.getSignatureStatuses([p.signature],{searchTransactionHistory:true});
@@ -27,10 +27,11 @@ async function reconcile(rpc) {
     return status.err ? "review_required" : "checked";
   }
   if (!status && await rpc.getBlockHeight("finalized")>p.lastValidBlockHeight) return "review_required";
-  if (!status) await rpc.sendRawTransaction(Buffer.from(p.wire,"base64"),{maxRetries:1,preflightCommitment:"confirmed"});
+  if (!status && (!(p.kind.startsWith("official_")||p.kind==="buyback_burn")||p.mint===approvedMint))
+    await rpc.sendRawTransaction(Buffer.from(p.wire,"base64"),{maxRetries:1,preflightCommitment:"confirmed"});
   return "waiting_confirmation";
 }
-async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,owner=null}) {
+async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,owner=null,officialDebit=0,burnLedger="0",tokenDelta="0",guard}) {
   if (fs.existsSync(pending)) throw Error("Outstanding transaction");
   const day=usage();
   if (day.count>=12 || day.used+budget>120000000) return "idle";
@@ -52,11 +53,14 @@ async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,
     accounts:{encoding:"base64",addresses:addresses.map(a=>a.toBase58())}});
   if (value.err || !value.accounts || !before.value[0] || !value.accounts[0]) throw Error("Transaction simulation failed");
   // Fee sweeps may initialize program accounts. Bound every debit from the operator independently of project funds.
-  if (before.value[0].lamports-value.accounts[0].lamports>fee+3000000) throw Error("Fee payer debit exceeded");
+  if(!Number.isSafeInteger(officialDebit)||officialDebit<0||officialDebit>30000000||
+     (officialDebit&&(!["official_buy","official_support"].includes(kind)||officialDebit>budget)))throw Error("Invalid official treasury debit");
+  if (before.value[0].lamports-value.accounts[0].lamports>fee+3000000+officialDebit) throw Error("Fee payer debit exceeded");
   checks.forEach((c,i)=>{if (!c.ok(before.value[i+1],value.accounts[i+1])) throw Error("Simulated settlement mismatch");});
+  if(guard&&!await guard())throw Error("Official mint changed");
   const signature=bs58.encode(tx.signatures[0]);
   const tmp=pending+".new";
-  fs.writeFileSync(tmp,JSON.stringify({signature,lastValidBlockHeight,kind,mint:mint.toBase58(),owner,budget,wire:bytes.toString("base64")}),{flush:true});
+  fs.writeFileSync(tmp,JSON.stringify({signature,lastValidBlockHeight,kind,mint:mint.toBase58(),owner,budget,burnLedger,tokenDelta,wire:bytes.toString("base64")}),{flush:true});
   fs.renameSync(tmp,pending);
   const sent=await rpc.sendRawTransaction(bytes,{maxRetries:1,preflightCommitment:"confirmed",minContextSlot:before.context.slot});
   if (sent!==signature) throw Error("Unexpected transaction signature");

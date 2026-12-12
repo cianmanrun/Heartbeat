@@ -10,4 +10,32 @@ The worker starts signing when the MM fee payer has at least 0.005 SOL. A simula
 
 The operator saves signed bytes before broadcast and checks the signature until finalization. An expired transaction with an unknown outcome requires review of its saved signature. Keep the service's `state` directory across upgrades. It contains pending transactions and receipts. The public status shows recent successful finalized signatures.
 
-For a read-only integration check, install the locked dependencies with `npm ci --ignore-scripts` in this directory and run `node check-pool.cjs`. The check simulates both pool operations against a public mainnet fixture and validates the LP balance and mint supply changes. It never broadcasts a transaction or loads the operator key.
+### Official HERTZ inventory
+
+The operator publishes the verified mint with `python publish_ca.py <mint> --activate-mm` on the custody machine. Publication updates the CA independently of Pages. The executor requires the public mint to match its local authorization. Publishing `TBA` clears both. The developer can claim creator fees and transfer SOL to the MM. The separate community buyback reserve still buys and burns with its own funds.
+
+Each scan values the strategy's finalized, acquired inventory at the current reserve ratio in SOL. Cash is the smaller of 0.12 SOL and the MM balance above 0.02 SOL. Inventory share is inventory value divided by cash plus inventory value. Transfers of unrelated tokens do not increase strategy inventory.
+
+| Action | Trigger and size |
+| --- | --- |
+| Buy | Below 30% inventory, buy toward 45%. Set aside 1% of the purchased tokens for a later burn. The first acquisition uses Buy. |
+| Support | With existing inventory below 15%, buy toward 45% and burn 2% of the purchase in the same transaction. |
+| Step | Above 60% through 75%, sell toward 50%. |
+| Return | Above 75%, sell toward 50%. SOL settles back to the MM. |
+| Burn | Burn accumulated tokens once their indicative value reaches 0.0001 SOL. Validate both the token account and the mint supply decrease. |
+
+A swap uses the smallest of the allocation gap, 0.03 SOL and 0.25% of the quoted market's SOL depth. A purchase is also limited by available cash, a sale by inventory outside the burn allocation. Swaps below 0.005 SOL are skipped. The bonding curve uses virtual SOL depth, PumpSwap uses the smaller of real and effective SOL depth. Each executable quote allows 0.5% slippage. Burn valuation, swaps and funded project operations share the rolling 0.12 SOL and 12-transaction daily limits. Fees and account rent are accounted separately. A failed settlement simulation or mismatched mint prevents submission. Between the allocation thresholds, a scan may burn accumulated tokens or remain idle.
+
+### Reference transactions
+
+Heartbeat's displayed labels can be cross-checked against these Solana transactions. The examples establish executed quantities. The inventory bands and percentages above are Hertzline's own settings.
+
+| Display | Example |
+| --- | --- |
+| Buy | [1 SOL for 67,573.593328 BEAT](https://solscan.io/tx/5AhZpFry6SgobKPity7AMkFT6mEWBrxgvHAE4D8szLuhjXWgqWdUyHSXnZzgV7sECBEu92YwASob2tqkkcofkirG) |
+| Support | [Purchased 210,108.426472 BEAT for 3.130022727 SOL and burned 3,291.656705 BEAT](https://solscan.io/tx/nkNrHnpb8yXndrnAyqcGUh79LJ2zo8ycqw5T3iJrmPgiLx5wZQKD3QdezpUMWE4xo4zQ5CosrTSqLqJpj1gij6e) |
+| Step | [Sold 699.417728 BEAT for a gross quote of 0.010223201 SOL](https://solscan.io/tx/61jqpNoamFBVxo7Ed6LeHQQAQnwmGy7WtEJ5puRh3eyQ1kc4m56wcmdXZ4LvCDjQWRmtYKa2GYZ3v6KUmJHGdT7n) |
+| Return | [Sold 557,371.535558 MM for a gross quote of 0.169172551 SOL](https://solscan.io/tx/4uNkUkC1UJK1iFLecvKaHJFZHEhbbNGTWE1rVoJkK16yLKRPHwm57pwzaCFBsscWd4V5ZzsEfFog8pjf8guEW572) |
+| Burn | [Burned 13.424167 BEAT](https://solscan.io/tx/3duZUFe2DUwc76uUVm8QCA32AGNDmHQAuMbBk7SrxetDtBAfJwwAHMWQSFVKPmUhJB7GYq8KkYidQANqQFSgd5N4) |
+
+Install the locked dependencies with `npm ci --ignore-scripts` in this directory. Run `node check-pool.cjs` for project LP and reserve burns, and `node check-official.cjs` for the five official actions on both venues. These read-only checks use unsigned mainnet simulations and public addresses.

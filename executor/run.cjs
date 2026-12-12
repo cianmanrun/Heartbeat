@@ -2,8 +2,7 @@ const fs=require("node:fs");
 const crypto=require("node:crypto");
 const path=require("node:path");
 const nacl=require("tweetnacl");
-const fetch=require("node-fetch");
-const {HttpsProxyAgent}=require("https-proxy-agent");
+const {transport}=require("./network.cjs");
 const {Connection,Keypair,PublicKey,SystemProgram}=require("@solana/web3.js");
 const {PUMP_FEE_PROGRAM_ID,PUMP_SDK,OnlinePumpSdk}=require("@pump-fun/pump-sdk");
 const {verifyMarket,verifyLock,ruleAddresses}=require("../beat-feed/lib/launch.cjs");
@@ -11,9 +10,6 @@ const identity=require("../beat-feed/authority.json");
 const {submit,reconcile,readReceipts}=require("./transactions.cjs");
 const {trade,spend,delta}=require("./pool.cjs");
 const endpoint="https://hertzline-market-feed.vercel.app/api/creator?action=";
-const proxy=process.env.HTTPS_PROXY;
-const agent=proxy ? new HttpsProxyAgent(proxy) : undefined;
-const transport=(url,options={})=>fetch(url,{...options,agent,timeout:20000});
 async function request(action,body,mm) {
   const payload=body ? JSON.stringify({...body,time:Date.now()}) : undefined;
   const headers=payload ? {"Content-Type":"application/json","x-hertz-signature":Buffer.from(
@@ -91,16 +87,19 @@ async function main() {
   if(info.buybackReserve!==identity.buybackReserve) throw Error("Remote custody mismatch");
   const status={registered:records.length,verified:0,errors:0,projectsState:"idle",buyback:info.buybackMint?"checked":"awaiting_mint",
     mmLamports:String(mmBalance),reserveLamports:String(reserveBalance)};
-  const prior=await reconcile(rpc);
+  const pinned=()=>JSON.parse(fs.readFileSync(path.join(__dirname,"../web/market.json"),"utf8")).officialMint;
+  const configured=pinned();
+  const approved=configured&&configured===info.buybackMint?configured:null;
+  const guard=async()=>!!approved&&approved===pinned()&&approved===(await request("info")).buybackMint;
+  const prior=await reconcile(rpc,approved);
   const waiting=prior==="waiting_confirmation"||prior==="review_required";
   const funded=mmBalance>=5000000;
-  const configured=require("../web/market.json").officialMint;
   let submitted=false;
   if(info.buybackMint) {
     if(info.buybackMint!==configured) status.buyback="review_required";
     else if(waiting) status.buyback=prior;
     else if(!funded) status.buyback="waiting_fee_payer";
-    else {try {status.buyback=await trade(rpc,mm,new PublicKey(configured),reserve,"hertz-buyback-v1",true);}
+    else {try {status.buyback=await trade(rpc,mm,new PublicKey(configured),reserve,"hertz-buyback-v1",true,guard);}
       catch {status.buyback="review_required";status.errors++;}}
     submitted=status.buyback==="submitted";
   }
@@ -122,6 +121,11 @@ async function main() {
   }
   if(status.errors&&!submitted)status.projectsState="review_required";
   if(waiting)status.projectsState=prior;
+  status.officialState=!info.buybackMint?"awaiting_mint":!approved?"review_required":waiting?prior:!funded?"waiting_fee_payer":submitted?"waiting_confirmation":"idle";
+  if(approved&&funded&&!waiting&&!submitted){
+    try {status.officialState=await require("./official-mm.cjs").runOfficial(rpc,mm,new PublicKey(approved),mmBalance,guard);}
+    catch {status.officialState="review_required";status.errors++;}
+  }
   status.receipts=readReceipts().filter(r=>!r.failed).slice(-5).reverse().map(({signature,kind,mint,slot})=>({signature,kind,mint,slot}));
   await request("operator",{op:"status",...status},mm);
   process.stdout.write(JSON.stringify(status));

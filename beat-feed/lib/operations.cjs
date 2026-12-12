@@ -23,8 +23,12 @@ module.exports = async function operations(req, res, redis) {
     const status = {checkedAt:Date.now(), registered:body.registered,verified:body.verified,errors:body.errors,
       projectsState:body.projectsState,buyback:body.buyback,mmLamports:body.mmLamports,reserveLamports:body.reserveLamports};
     const receipts=body.receipts || [];
+    if(body.officialState!==undefined){
+      if(!states.includes(body.officialState))return res.status(400).end();
+      status.officialState=body.officialState;
+    }
     if (!Array.isArray(receipts) || receipts.length>5 || !receipts.every(r=>r &&
-        ["fee_distribution","fee_split","liquidity","buyback_burn"].includes(r.kind) &&
+        ["fee_distribution","fee_split","liquidity","buyback_burn","official_buy","official_support","official_step","official_return","official_burn"].includes(r.kind) &&
         /^[1-9A-HJ-NP-Za-km-z]{80,88}$/.test(r.signature) && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(r.mint) &&
         Number.isSafeInteger(r.slot) && r.slot>0)) return res.status(400).end();
     status.receipts=receipts.map(({signature,kind,mint,slot})=>({signature,kind,mint,slot}));

@@ -3,6 +3,7 @@ import msvcrt
 import os
 import subprocess
 import time
+import sys
 from pathlib import Path
 
 import win32crypt
@@ -21,6 +22,7 @@ node = Path(os.environ["ProgramFiles"]) / "nodejs" / "node.exe"
 env = dict(os.environ)
 env.pop("NODE_OPTIONS", None)
 env["NODE_PATH"] = str(root / "node_modules")
+env["HERTZ_PYTHON"] = str(Path(sys.executable).with_name("python.exe"))
 # The same user's network proxy is available while the interactive session is online.
 env["HTTPS_PROXY"] = "http://127.0.0.1:7897"
 secret = win32crypt.CryptUnprotectData(custody.read_bytes(), None, None, None, 1)[1]

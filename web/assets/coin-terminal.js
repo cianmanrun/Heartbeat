@@ -1,4 +1,4 @@
-import {drawMarkers} from "./coin-markers.js";
+import {drawMarkers} from "./coin-markers.js?v=actions2";
 const id=new URLSearchParams(location.search).get("mint")||"";
 const official=new URLSearchParams(location.search).get("official")==="1";
 if(official&&window.parent!==window){document.body.classList.add("embedded-market");document.querySelector(".coin-links a:last-child").target="_top";}
@@ -28,7 +28,7 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const data=points();if(!data.length)return;
   const left=w<520?18:40,right=w-76,top=65,bottom=h-29;
-  const swaps=(trades||[]).map(t=>({...t,type:t.buy?"buy":"sell",value:capForTrade(t)})).filter(e=>Number.isFinite(e.value));
+  const swaps=(trades||[]).map(t=>({...t,type:t.action||(t.buy?"buy":"sell"),value:capForTrade(t)})).filter(e=>Number.isFinite(e.value));
   const first=coin.points?.[0]?.[0]??data[0].t;
   const events=[...operations.filter(e=>e.time>=first-300000),...swaps];
   const values=data.map(p=>p.v).concat(swaps.map(t=>t.value)),low=Math.min(...values),high=Math.max(...values),pad=Math.max((high-low)*.12,Math.abs(high)*.001,1e-10);
@@ -60,12 +60,15 @@ new ResizeObserver(draw).observe(cv);
 cv.onpointermove=e=>{pointer=e.clientX-cv.getBoundingClientRect().left;draw();};cv.onpointerleave=()=>{pointer=null;draw();};
 function feed(){
   const root=$("tradeList");root.replaceChildren();
-  const visible=(trades||[]).filter(t=>!only||t.operator);
+  const burns=operations.filter(e=>e.type==="burn").map(e=>({...e,action:"burn"}));
+  const visible=[...(trades||[]),...burns].filter(t=>!only||t.operator).sort((a,b)=>b.time-a.time);
   if(!visible.length){const p=document.createElement("p");p.className="empty-feed";
     p.textContent=trades===null?"Trade data unavailable. Retrying…":only?"No recent Hertzline swaps.":"No swaps in the latest market transactions.";root.append(p);return;}
   for(const t of visible){
     const a=document.createElement("a");a.className="r";a.href="https://solscan.io/tx/"+t.signature;a.target="_blank";a.rel="noopener noreferrer";
-    for(const [name,label] of [["t",clock(t.time)],["w",t.wallet.slice(0,4)+"…"+t.wallet.slice(-4)],["a",fmt(t.sol,5)+" SOL"],[t.buy?"buy":"sell",t.buy?"Buy":"Sell"]]){
+    const action=t.action||(t.buy?"buy":"sell");
+    const value=action==="burn"?fmt(Number(t.rawTokens)/10**coin.decimals,4)+" "+coin.symbol:fmt(t.sol,5)+" SOL";
+    for(const [name,label] of [["t",clock(t.time)],["w",t.wallet?t.wallet.slice(0,4)+"…"+t.wallet.slice(-4):"—"],["a",value],[t.buy?"buy":"sell",action[0].toUpperCase()+action.slice(1)]]){
       const span=document.createElement("span");span.className=name;span.textContent=label;
       if(name==="w"&&t.operator){const img=document.createElement("img");img.width=16;img.height=8;img.className="wallet-mark";img.src=new URL("./wallet-mark.svg?v=pulse1",import.meta.url);img.alt="Hertzline";span.prepend(img);}
       a.append(span);

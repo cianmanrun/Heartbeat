@@ -9,7 +9,8 @@ function parseTrades(tx,mint,pool,events=[]) {
   if(!tx?.meta||tx.meta.err)return [];
   const logs=tx.meta.logMessages;
   if(!logs||logs.some(l=>l.includes("Log truncated")))throw Error("Incomplete program logs");
-  const signed=tx.transaction.message.accountKeys.some(a=>a.signer&&a.pubkey.toString()===operator);
+  const signers=new Set(tx.transaction.message.accountKeys.filter(a=>a.signer).map(a=>a.pubkey.toString()));
+  const signed=signers.has(operator);
   const stack=[],trades=[];
   for(const line of logs) {
     const invoke=/^Program (\w+) invoke \[(\d+)\]/.exec(line);
@@ -23,21 +24,33 @@ function parseTrades(tx,mint,pool,events=[]) {
     if(event.name==="CreateEvent" && d.mint?.toString()===mint)
       events.push({type:"launch",time:tx.blockTime*1000,signature:tx.transaction.signatures[0],operator:false});
     if(event.name==="DepositEvent" && signed && d.pool?.toString()===pool)
-      events.push({type:"support",time:tx.blockTime*1000,signature:tx.transaction.signatures[0],operator:true});
+      events.push({type:"liquidity",time:tx.blockTime*1000,signature:tx.transaction.signatures[0],operator:true});
     if(curve ? d.mint.toString()!==mint : !["BuyEvent","SellEvent"].includes(event.name)||d.pool.toString()!==pool)continue;
     const buy=curve?d.is_buy:event.name==="BuyEvent";
     const quote=curve?(number(d.sol_amount)||number(d.quote_amount)):number(buy?d.quote_amount_in:d.quote_amount_out);
     const tokens=number(curve?d.token_amount:buy?d.base_amount_out:d.base_amount_in);
     if(!(tokens>0&&quote>0))continue;
     trades.push({time:tx.blockTime*1000,buy,sol:quote/1e9,rawTokens:tokens,creatorFee:number(curve?d.creator_fee:d.coin_creator_fee)/1e9,
-      wallet:d.user.toString(),signature:tx.transaction.signatures[0],operator:signed});
+      wallet:d.user.toString(),signature:tx.transaction.signatures[0],operator:signed&&signers.has(d.user.toString())});
   }
   const instructions=tx.transaction.message.instructions.concat((tx.meta.innerInstructions||[]).flatMap(group=>group.instructions));
+  const burns=[];
   for(const ix of instructions) {
     const p=ix.parsed;
     if(["spl-token","spl-token-2022"].includes(ix.program) && ["burn","burnChecked"].includes(p?.type) && p.info?.mint===mint)
-      events.push({type:"burn",time:tx.blockTime*1000,signature:tx.transaction.signatures[0],operator:signed});
+      burns.push({type:"burn",time:tx.blockTime*1000,signature:tx.transaction.signatures[0],
+        wallet:p.info.authority||p.info.multisigAuthority||"",rawTokens:String(p.info.tokenAmount?.amount??p.info.amount),
+        operator:signed&&signers.has(p.info.authority)});
   }
+  const memo=tx.transaction.message.instructions.find(ix=>ix.programId?.toString()==="MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"&&typeof ix.parsed==="string"&&ix.parsed.startsWith("Hertzline/v1/"));
+  const tag=memo?.parsed.split("/");
+  const own=trades.filter(t=>t.operator&&t.wallet===operator);
+  if(tag?.length===4&&tag[3]===mint&&own.length===1){
+    const t=own[0],action=tag[2];
+    if((t.buy&&(action==="buy"||(action==="support"&&burns.some(b=>b.operator))))||
+       (!t.buy&&(action==="step"||action==="return")))t.action=action;
+  }
+  events.push(...burns);
   return trades;
 }
 async function load(rpc,row,redis) {
@@ -47,7 +60,7 @@ async function load(rpc,row,redis) {
   const pages=await Promise.all(targets.map(a=>rpc.getSignaturesForAddress(a,{limit:16},"confirmed")));
   const sigs=[...new Map(pages.flat().filter(s=>!s.err).map(s=>[s.signature,s])).values()].sort((a,b)=>b.slot-a.slot).slice(0,16);
   const head=sigs.map(s=>s.signature).join("/");
-  const key="hz:recent-market-events:v1:"+row.mint;
+  const key="hz:recent-market-events:v2:"+row.mint;
   const cached=JSON.parse(await redis("GET",key)||"null");
   if(cached?.head===head)return cached;
   const trades=[],events=[];

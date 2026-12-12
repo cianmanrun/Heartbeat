@@ -54,8 +54,8 @@ async function planTrade(rpc,mm,mint,source,seed,burn,available) {
   }
   return {instructions,checks,signers:[wallet],kind:burn?"buyback_burn":"liquidity",mint,budget,owner:user.toBase58()};
 }
-async function trade(rpc,mm,mint,source,seed,burn) {
+async function trade(rpc,mm,mint,source,seed,burn,guard) {
   const plan=await planTrade(rpc,mm,mint,source,seed,burn,await rpc.getBalance(source));
-  return typeof plan==="string" ? plan : submit(rpc,mm,plan);
+  return typeof plan==="string" ? plan : submit(rpc,mm,{...plan,guard});
 }
 module.exports={trade,planTrade,spend,delta};

@@ -2,9 +2,10 @@ const types={
   launch:["Launch","M2 9V1l6 1.5L2 5","Token creation confirmed on Solana."],
   buy:["Buy","M5 9V1.5m-3 3 3-3 3 3","A confirmed purchase of this token."],
   sell:["Sell","M5 1v7.5m-3-3 3 3 3-3","A confirmed sale of this token."],
-  support:["Support","M1.5 8.5h7M5 6.5v-5m-2 2 2-2 2 2","A confirmed Hertzline liquidity deposit."],
-  step:["Step","M1 7h3V4h3V1h2","Step belongs to the homepage reference strategy. Hertzline launches do not emit this event."],
-  return:["Return","M8.5 2v3H2m2.5-2.5L2 5l2.5 2.5","Return belongs to the homepage reference strategy. Hertzline launches do not emit this event."],
+  support:["Support","M1.5 8.5h7M5 6.5v-5m-2 2 2-2 2 2","The MM bought tokens and burned part of the purchase in the same transaction."],
+  step:["Step","M1 7h3V4h3V1h2","The MM sold tokens to reduce excess inventory."],
+  return:["Return","M8.5 2v3H2m2.5-2.5L2 5l2.5 2.5","The MM sold tokens after inventory crossed the upper risk threshold."],
+  liquidity:["Liquidity","M5 1v8M1 5h8","A confirmed project liquidity deposit."],
   burn:["Burn","M5.5 1c.5 2-1.7 2.7-.8 4.3.8-.2 1.3-1 1.5-1.7 1 .9 1.8 2 1.6 3.2-.2 1.4-1.3 2.3-2.8 2.3S2.3 8 2.3 6.5C2.3 4.7 4 3.7 5.5 1Z","A confirmed burn of this token."]
 };
 const layer=document.getElementById("coinMarkers"),detail=document.getElementById("markerInfo");

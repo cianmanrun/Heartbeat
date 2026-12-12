@@ -252,10 +252,15 @@ async function showExecution() {
     const time=new Date(latest.checkedAt).toLocaleString();
     panel.textContent=(fresh?"Last mainnet check: ":"Last recorded check (updates delayed): ")+time+". "+
       latest.verified+" verified "+(latest.verified===1?"launch. ":"launches. ")+(labels[latest.projectsState] || "");
+    if(latest.officialState){
+      const official={awaiting_mint:"Waiting for the official mint.",idle:"Monitoring inventory.",waiting_market:"Waiting for a supported SOL market."};
+      panel.append(" HERTZ MM · "+(official[latest.officialState]||labels[latest.officialState]));
+    }
     for(const receipt of latest.receipts || []) {
       const link=document.createElement("a");
       link.href="https://solscan.io/tx/"+receipt.signature;link.target="_blank";link.rel="noopener noreferrer";
-      link.textContent=({fee_distribution:"Fee distribution",fee_split:"Fee split",liquidity:"Liquidity deposit",buyback_burn:"Buyback and burn"})[receipt.kind];
+      link.textContent=({fee_distribution:"Fee distribution",fee_split:"Fee split",liquidity:"Liquidity deposit",buyback_burn:"Buyback and burn",
+        official_buy:"Buy",official_support:"Support",official_step:"Step",official_return:"Return",official_burn:"Burn"})[receipt.kind];
       panel.append(" · ",link);
     }
   } catch {panel.textContent="Mainnet execution status is currently unavailable.";}
