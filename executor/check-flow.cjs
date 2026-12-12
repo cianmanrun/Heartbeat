@@ -65,7 +65,7 @@ async function check(){
     assert.equal(withinBudget(kind,30000000,full),true);
   assert.equal(withinBudget("fee_split",1,full),false);
   const mixed=["official_buy","official_step","official_burn","liquidity"].map(kind=>({kind,time:42,budget:7000000}));
-  assert.deepEqual(usage(mixed,50),{count:4,used:7000000});
+  assert.deepEqual(usage(mixed,50),{count:1,used:7000000});
   for(const [buy,inventory,action] of [[false,0n,"buy"],[false,5000000n,"support"],[true,160000000n,"step"],[true,500000000n,"return"]]){
     const {tx,m}=fixture(buy);m.inventory=inventory;
     const sig=signalFromSwap(tx,m,[],now);

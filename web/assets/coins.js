@@ -88,7 +88,9 @@ function card(row) {
     info.append(el("span","","On-chain snapshot"),stamp);
   }
   a.append(top,plot,metrics(row),info);
-  return a;
+  const section=el("article","funds-card"),ledger=el("a","funds-link","Project funds ↗");
+  ledger.href=a.href+"#funds";section.append(a,ledger);
+  return section;
 }
 let rows=[],ready=false,last="",error=false;
 $("q").value=params.get("q")||"";

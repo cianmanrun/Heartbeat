@@ -46,22 +46,24 @@ async function market(rpc,mint,user){
   if(base<=0n||depth<=0n)throw Error("Empty market");
   return {s,token,mint,user,base,effective,depth,ata:s.userBaseTokenAccount,tokenProgram:mi.owner,inventory:amount(s.userBaseAccountInfo)};
 }
-function choose(m,cash,earmarked,signal){
+function choose(m,cash,earmarked,signal,report={}){
   const {inventory,base,effective,depth}=m;
   const value=inventory*effective/base;
   const spendable=cash>keep?cash-keep:0n;
   const total=spendable+value;
-  if(!total)return null;
+  Object.assign(report,{value:String(value),cash:String(spendable),inventory:String(inventory),earmarked:String(earmarked),
+    share:total?Number(value*1000000n/total)/10000:null,target:45,flow:signal?(signal.drained?"net selling":"net buying"):null});
+  if(!total){report.reason="No available inventory or cash";return null;}
   if(earmarked>0n&&inventory>=earmarked&&earmarked*effective/base>=100000n) {
     const rawAmount=min(earmarked,burnCap*base/effective);
     if(rawAmount*effective/base>=100000n)return {action:"burn",amount:rawAmount};
   }
-  if(!signal)return null;
+  if(!signal){report.reason="No qualifying external flow";return null;}
   const inventoryTarget=45n;
   const below=signal.drained && value*100n<total*inventoryTarget;
   const above=!signal.drained && value*100n>total*inventoryTarget;
   const isReturn=above && value*100n>total*75n;
-  if(!below&&!above)return null;
+  if(!below&&!above){report.reason="Signal direction does not match the inventory target";return null;}
   const targetPercent=isReturn?50n:inventoryTarget;
   const deficit=total*targetPercent-value*100n;
   // A buy spends its full quote and retains only the unburned tokens. A sale
@@ -70,11 +72,11 @@ function choose(m,cash,earmarked,signal){
     ? min(spendable,deficit*burnDivisor/(100n*(burnDivisor-1n)+targetPercent))
     : -deficit/100n;
   const size=min(gap,signal.displacement/10n,below?buyCap:sellCap,depth/400n);
-  if(size<floor)return null;
+  if(size<floor){report.reason=gap<floor?"Inventory adjustment below minimum size":"External flow or pool depth limits size";return null;}
   if(below)return {action:inventory>0n&&value*100n<total*15n?"support":"buy",amount:size};
   const free=inventory>earmarked?inventory-earmarked:0n;
   const rawAmount=min(size*base/effective,free);
-  if(rawAmount<=0n||rawAmount*effective/base<floor)return null;
+  if(rawAmount<=0n||rawAmount*effective/base<floor){report.reason="Sellable inventory below minimum size";return null;}
   return {action:isReturn?"return":"step",amount:rawAmount};
 }
 async function plan(m,action,size){
@@ -124,7 +126,7 @@ async function plan(m,action,size){
   return {kind:"official_"+action,mint,budget:Number(budget),instructions,checks,officialDebit:Number(debit),tokenDelta:tokenDelta.toString(),
     burnLedger:(action==="burn"?-burn:accrued).toString()};
 }
-async function runOfficial(rpc,mm,mint,cash,guard){
+async function runOfficial(rpc,mm,mint,cash,guard,report={}){
   if(BigInt(cash)<=keep)return "waiting_fee_payer";
   const m=await market(rpc,mint,mm.publicKey);if(!m)return "waiting_market";
   const history=readReceipts();
@@ -132,17 +134,18 @@ async function runOfficial(rpc,mm,mint,cash,guard){
   const accrued=receipts.reduce((sum,r)=>sum+BigInt(r.burnLedger||0),0n);
   const owned=receipts.reduce((sum,r)=>sum+BigInt(r.tokenDelta||0),0n);
   m.inventory=min(m.inventory,owned);
-  let choice=choose(m,BigInt(cash),accrued,null);
+  let choice=choose(m,BigInt(cash),accrued,null,report);
   let signal=null;
   const flow=require("./external-flow.cjs");
   if(!choice){
     signal=await flow.latestSignal(rpc,m,history);
-    choice=choose(m,BigInt(cash),accrued,signal);
+    choice=choose(m,BigInt(cash),accrued,signal,report);
   }
   if(!choice)return "idle";
+  report.reason="Selected "+choice.action;
   const order=await plan(m,choice.action,choice.amount);
   if(!signal)return submit(rpc,mm,{...order,guard});
   return submit(rpc,mm,{...order,guard,sourceSignature:signal.signature,sourceSignatures:signal.sourceSignatures,
-    checkSignal:()=>flow.stillCurrent(rpc,m,signal)});
+    checkSignal:async()=>{const valid=await flow.stillCurrent(rpc,m,signal);if(!valid)report.reason='Pool changed or signal expired before submission';return valid;}});
 }
 module.exports={market,choose,plan,runOfficial};

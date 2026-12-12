@@ -1,3 +1,4 @@
+import {projectLedger} from "./inspection.js";
 import {drawMarkers} from "./coin-markers.js?v=actions2";
 const id=new URLSearchParams(location.search).get("mint")||"";
 const official=new URLSearchParams(location.search).get("official")==="1";
@@ -106,3 +107,7 @@ async function update(){
   finally{busy=false;}
 }
 update();setInterval(()=>{if(!document.hidden)update();},20000);
+
+const funds=document.getElementById("projectFunds");
+funds.hidden=!valid||official;funds.onclick=()=>projectLedger(id);
+if(valid&&!official&&location.hash==="#funds")projectLedger(id);

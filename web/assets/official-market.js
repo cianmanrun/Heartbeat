@@ -1,4 +1,5 @@
-import {officialRows,setOfficialActions,walletActionName} from "./candles.js?v=walletsource1";
+import {officialRows,setOfficialActions,walletActionName} from "./candles.js?v=execution2";
+import {walletDetails,actionReceipt} from "./inspection.js";
 const api="https://hertzline-market-feed.vercel.app/api/creator";
 const el=id=>document.getElementById(id);
 function value(id,n,digits){
@@ -18,6 +19,9 @@ export function start(mint,initial){
   el("fhT").textContent="Hertzline trades";el("fhT").title="Market trades for "+mint;
   el("nbK").title="Hertzline execution status";el("marketStatus").hidden=true;
   el("tm").querySelectorAll("i").forEach(p=>p.classList.remove("on"));
+  const onReceipt=e=>{if(coin)actionReceipt(mint,e.detail,coin);};
+  document.addEventListener("hertz-receipt",onReceipt);
+  el("walletDetails").hidden=false;el("walletDetails").onclick=()=>walletDetails(metrics);
   const receipt=el("latestMM");
   receipt.hidden=true;
   const nextValue=el("nbI").parentElement;
@@ -63,6 +67,7 @@ export function start(mint,initial){
       if(action.action==="burn" && action.rawTokens!=null){
         size.textContent=(Number(action.rawTokens)/10**coin.decimals).toLocaleString("en-US",{maximumFractionDigits:6})+" "+coin.symbol;
       }else if(action.sol!=null){size.textContent=action.sol.toLocaleString("en-US",{maximumFractionDigits:9})+" SOL";}
+      row.onclick=e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();actionReceipt(mint,action.hash,coin);};
       row.append(time,kind,size);rows.push(row);
     }
     history.replaceChildren(...rows);
@@ -76,7 +81,11 @@ export function start(mint,initial){
     let label="Awaiting scan", caption="Executor status";
     if(fresh){
       const state=stateLabels[metrics.mmState]||"Checked";
-      if(left!==null && left>0){
+      if(metrics.pending){
+        label="Confirming";caption="Awaiting onchain confirmation";
+      }else if(metrics.scanning){
+        label="Scanning";caption="Checking market and inventory";
+      }else if(left!==null && left>0){
         label=String(left); caption="Next check / "+state;
       }else if(left!==null && left>=-30){
         label="Due"; caption="Awaiting scan result";
@@ -86,7 +95,7 @@ export function start(mint,initial){
     }else if(checked)caption="Last scan "+new Date(checked).toLocaleTimeString([],{hour12:false});
     el("nbI").textContent=label;
     el("nbF").textContent="";
-    nextValue.querySelector(".u").hidden=!(fresh && left>0);
+    nextValue.querySelector(".u").hidden=!(fresh && left>0 && !metrics.pending && !metrics.scanning);
     checkLabel.textContent=caption;
     nextValue.title=checked?"Last executor scan: "+new Date(checked).toLocaleString():"Waiting for an executor update";
   }
@@ -190,5 +199,5 @@ export function start(mint,initial){
     renderStats();renderRows();
   });
   refresh("official-metrics",6500,data=>{metrics=data;coin=data.coin;renderStats();renderRows();});
-  return ()=>{abort.abort();clearInterval(clock);checkLabel.replaceWith(pips);showHistory(false);toggle.replaceWith(legendKey);receipt.hidden=true;nextValue.classList.remove("execution-state");nextValue.querySelector(".u").hidden=false;for(const timer of timers)clearTimeout(timer);};
+  return ()=>{document.removeEventListener("hertz-receipt",onReceipt);el("walletDetails").hidden=true;abort.abort();clearInterval(clock);checkLabel.replaceWith(pips);showHistory(false);toggle.replaceWith(legendKey);receipt.hidden=true;nextValue.classList.remove("execution-state");nextValue.querySelector(".u").hidden=false;for(const timer of timers)clearTimeout(timer);};
 }

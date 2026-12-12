@@ -432,6 +432,7 @@ categoryBoxes.addEventListener("click", event => {
   const button = event.target.closest("button[data-type]");
   const action = button && latestActions.get(eventLabels[Number(button.dataset.type)].toLowerCase());
   if (!action) return;
+  if(officialMarket){document.dispatchEvent(new CustomEvent("hertz-receipt",{detail:action.hash}));return;}
   const timestamp = Math.floor(action.time / 1000 / E);
   const bucket = zt(timestamp);
   if (bucket < 0 || !Number.isFinite(u)) {
@@ -475,7 +476,11 @@ for (const layer of [lane, plotLayer]) {
   };
   layer.addEventListener("pointerover", inspect);
   layer.addEventListener("focusin", inspect);
-  layer.addEventListener("click", inspect);
+  layer.addEventListener("click",event=>{
+    const sig=event.target.closest("button")?.dataset.receipt;
+    if(officialMarket&&sig)document.dispatchEvent(new CustomEvent("hertz-receipt",{detail:sig}));
+    else inspect(event);
+  });
   layer.addEventListener("pointerleave", () => {
     if (!layer.contains(document.activeElement)) hideMarker();
   });
@@ -549,6 +554,7 @@ function renderEvents(first, last, xAt, volumeHeight) {
         pin = { node, type };
         plottedEvents.set(pinKey, pin);
       }
+      pin.node.dataset.receipt=rowLinks[lastRow[type]]||"";
       pin.bucket = lastBucket[type];
       const name = !heartbeat && type === 3 ? "Sell" : eventLabels[type];
       let label = (officialMarket?walletActionName(name.toLowerCase(),actionSources.get(rowLinks[lastRow[type]])):name) + " at " + jt(D[lastRow[type]] / 1000);
@@ -557,6 +563,7 @@ function renderEvents(first, last, xAt, volumeHeight) {
     }
     const count = types.reduce((sum,type) => sum + counts[type], 0);
     const primary = counts[5] ? 5 : types.reduce((a,b) => counts[a] >= counts[b] ? a : b);
+    button.dataset.receipt=rowLinks[lastRow[primary]]||"";
     const icon = !heartbeat && primary === 3 ? sellIcon : sn[primary];
     const badge = count > 99 ? "99+" : String(count);
     const content = icon + (count > 1 ? "<span>" + badge + "</span>" : "");

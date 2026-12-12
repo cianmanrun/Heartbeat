@@ -66,7 +66,8 @@ async function prepare({ rpc, mintSigner, payer, lookupTables = [], ...form }) {
   tx.sign([mintSigner]);
   const bytes = tx.serialize();
   if (bytes.length > 1232) throw Error("Launch transaction exceeds the packet limit. Check the address lookup table.");
-  const addresses = ruleAddresses(mint).map(key => key.toBase58());
+  const addresses = [...ruleAddresses(mint),payer].map(key => key.toBase58());
+  const balance=await rpc.getBalance(payer,"confirmed");
   const { value } = await rpc.simulateTransaction(tx, { commitment: "confirmed", sigVerify: false,
     accounts: { encoding: "base64", addresses } });
   if (value.err) throw Error("Solana rejected the launch simulation. Check the wallet balance and launch settings.");
@@ -75,7 +76,9 @@ async function prepare({ rpc, mintSigner, payer, lookupTables = [], ...form }) {
   }));
   verifyMarket(infos, mint);
   verifyLock(infos[2], mint, form.liquidity, form.burn);
-  return { transaction: Buffer.from(bytes).toString("base64"), mint: mint.toBase58(), lastValidBlockHeight };
+  const estimatedDebit=balance-infos[3]?.lamports;
+  return { liquidity:form.liquidity.toBase58(),reserve:form.burn.toBase58(),
+    estimatedDebit:Number.isSafeInteger(estimatedDebit)&&estimatedDebit>=0?estimatedDebit:null,transaction: Buffer.from(bytes).toString("base64"), mint: mint.toBase58(), lastValidBlockHeight };
 }
 
 module.exports = { instructions, prepare, verifyLock, verifyMarket, ruleAddresses };

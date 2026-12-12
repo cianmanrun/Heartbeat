@@ -25,17 +25,6 @@ env["NODE_PATH"] = str(root / "node_modules")
 env["HERTZ_PYTHON"] = str(Path(sys.executable).with_name("python.exe"))
 # The same user's network proxy is available while the interactive session is online.
 env["HTTPS_PROXY"] = "http://127.0.0.1:7897"
-# Task Scheduler reports NextRunTime in local wall-clock time.
-try:
-    import win32com.client
-    schedule = win32com.client.Dispatch("Schedule.Service")
-    schedule.Connect()
-    task = schedule.GetFolder("\\").GetTask("Hertzline Mainnet Executor")
-    next_check = task.NextRunTime.replace(tzinfo=None).timestamp()
-    if 0 < next_check - time.time() < 120:
-        env["HERTZ_NEXT_CHECK_MS"] = str(int(next_check * 1000))
-except Exception:
-    pass
 secret = win32crypt.CryptUnprotectData(custody.read_bytes(), None, None, None, 1)[1]
 try:
     run = subprocess.run([str(node), str(root / "run.cjs")], cwd=root, env=env, input=secret,

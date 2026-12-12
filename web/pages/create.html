@@ -6,7 +6,7 @@
 <link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
 <link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/use.css?v=pulse1"><link rel="stylesheet" href="/assets/shared.css?v=pulse1">
+<link rel="stylesheet" href="/assets/use.css?v=pulse1"><link rel="stylesheet" href="/assets/shared.css?v=execution2">
 <script defer src="/assets/navigation.js"></script>
 </head><body>
 <!--header-->
@@ -47,6 +47,7 @@
       </div>
       <p class="note" id="launchNote">Your launch transaction permanently locks the 80/20 creator-fee split. Once the coin graduates to its SOL pool on PumpSwap, accumulated fees can fund liquidity. The project’s dedicated wallet holds the LP tokens.</p>
       <div class="act"><button class="btn" type="button" id="connectWallet">Connect wallet</button><span class="who" id="walletAccount" hidden></span><button class="txt" id="changeWallet" type="button" hidden>Change wallet</button></div>
+      <div id="myLaunches" hidden><button type="button" class="txt" id="recoverLaunches">My launches</button><div id="recovered" aria-live="polite"></div></div>
       <div class="list" id="walletList" aria-label="Solana wallets" hidden></div>
       <p class="st" id="st" role="status" aria-live="polite"></p>
       </div>
@@ -64,5 +65,8 @@
     <p class="st" id="directStatus" role="status"></p><div id="projectWallets"></div>
     </section></div><div class="foot"><a href="https://x.com/hertzlinechart" target="_blank" rel="noopener noreferrer">X</a><a class="pw" href="/docs/">Hertzline <b>Docs</b></a></div></main>
 <script defer src="/assets/setup.js?v=wallet2"></script>
-<script type="module" src="/assets/creator-wallet.js?v=scanclock"></script>
-</body></html>
+<script type="module" src="/assets/creator-wallet.js?v=execution2"></script>
+<dialog id="launchReview" class="audit-dialog"><form method="dialog">
+    <h2>Review launch</h2><dl id="launchTerms"></dl>
+    <div class="act"><button value="cancel">Back</button> <button class="btn" value="approve">Continue to wallet</button></div>
+  </form></dialog></body></html>

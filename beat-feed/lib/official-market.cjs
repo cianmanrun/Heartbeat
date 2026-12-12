@@ -147,9 +147,9 @@ module.exports=async function market(req,res,redis){
 };
 async function metrics(rpc,redis,mint){
   const id=mint.toString();
-  const [,indexed,mm,status]=await Promise.all([
+  const [,indexed,mm,status,activeRaw]=await Promise.all([
     require("./coins.cjs").observe(rpc,redis,mint,true),indexedFees(redis,mint),history(rpc,redis,mint,"mm"),
-    redis("GET","hz:executor:latest")]);
+    redis("GET","hz:executor:latest"),redis("GET","hz:executor:active")]);
   const coin=JSON.parse(await redis("GET","hz:official:market:"+id)||"null");if(!coin)throw Error("Waiting for market");
   let fees=indexed,feesScope=fees===null?"indexing":"lifetime";
   if(fees===null){
@@ -161,11 +161,15 @@ async function metrics(rpc,redis,mint){
   }
   const job=JSON.parse(status||"null");
   const sources=new Map((job?.officialMint===id?job.marketSources||[]:[]).map(r=>[r.signature,r.source]));
-  return {mint:id,coin,fees,
+  const active=JSON.parse(activeRaw||"null"),current=job?.officialMint===id;
+  const scanning=!!active && active.id!==job?.scanId && active.at>=(job?.checkedAt||0) && Date.now()-active.at<480000;
+  return {mint:id,coin,fees,scanning,scanStartedAt:scanning?active.at:null,
+    decision:current?job.decision:null,pending:current?job.pending:null,budget:current?job.budget:null,
     feesScope,checkedAt:job?.officialMint===id?job.checkedAt:null,volume:mm.complete?mm.sum:null,actions:mm.actions.map(a=>({...a,source:sources.get(a.hash)})),
     nextCheckAt:job?.officialMint===id?job.nextCheckAt??null:null,
     mmState:job?.officialMint===id&&Date.now()-job.checkedAt<900000?job.officialState:null};
 }
+module.exports.indexedFees=indexedFees;
 module.exports.initialSnapshot=async function initialSnapshot(rpc,redis,mint){
   const [trades,stats]=await Promise.all([tape(rpc,redis,mint),metrics(rpc,redis,mint)]);
   const {symbol,supply,initialSupply,decimals,mint:id}=stats.coin;

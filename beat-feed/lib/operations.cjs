@@ -16,6 +16,18 @@ module.exports = async function operations(req, res, redis) {
     return res.status(403).json({error:"Operator signature required."});
   }
   if (body.op==="publish-official-ca") return require("./official.cjs").publish(res,body,redis);
+  if(body.op==="scan-start"){
+    await redis("SET","hz:executor:active",JSON.stringify({id:body.scanId,at:body.time}),"EX",480);
+    return res.json({ok:true});
+  }
+  if(body.op==="archive"){
+    const rows=body.batch;
+    if(!Array.isArray(rows)||rows.length>48||rows.some(r=>!Number.isSafeInteger(r.slot)||!Number.isSafeInteger(r.time)||
+        !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(r.mint)||!/^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(r.signature)))return res.status(400).end();
+    const script="for _,r in ipairs(cjson.decode(ARGV[1])) do redis.call('HSET','hz:journal:'..r.mint,r.signature,cjson.encode(r));redis.call('ZADD','hz:journal-order:'..r.mint,r.slot,r.signature) end return 1";
+    await redis("EVAL",script,0,JSON.stringify(rows));
+    return res.json({ok:true});
+  }
   if (body.op === "status") {
     if (!states.includes(body.buyback) || !states.includes(body.projectsState) ||
         ![body.registered,body.verified,body.errors].every(n=>Number.isSafeInteger(n)&&n>=0) ||
@@ -41,6 +53,11 @@ module.exports = async function operations(req, res, redis) {
         /^[1-9A-HJ-NP-Za-km-z]{80,88}$/.test(r.signature)&&["reserve","inventory"].includes(r.source)))return res.status(400).end();
       status.marketSources=body.marketSources.map(({signature,source})=>({signature,source}));
     }
+    status.scanId=body.scanId;
+    status.projects=body.projects;
+    status.decision=body.decision;
+    status.pending=body.pending;
+    status.budget=body.budget;
     status.receipts=receipts.map(({signature,kind,mint,slot})=>({signature,kind,mint,slot}));
     await redis("SET","hz:executor:latest",JSON.stringify(status));
     return res.json({ok:true});

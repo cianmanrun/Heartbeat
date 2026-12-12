@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the Hertzline market every 15 seconds
+
+[Timer]
+OnCalendar=*-*-* *:*:00,15,30,45
+AccuracySec=1s
+Unit=hertzline-mm.service
+
+[Install]
+WantedBy=timers.target

@@ -74,11 +74,11 @@ function parseOwner(address) {
   if (!PublicKey.isOnCurve(owner.toBytes())) fail("Invalid signing account.");
   return owner;
 }
-function authorize(details, signature) {
+function authorize(details, signature, purpose="Hertzline launch preparation") {
   const owner = parseOwner(details.owner);
   if (!Number.isSafeInteger(details.time) || Math.abs(Date.now() - details.time) > 300000) fail("Authorization expired.");
   const key = crypto.createPublicKey({key:Buffer.concat([Buffer.from("302a300506032b6570032100","hex"),owner.toBuffer()]),format:"der",type:"spki"});
-  const text = "Hertzline launch preparation\n" + JSON.stringify(details);
+  const text = purpose+"\n" + JSON.stringify(details);
   if (!crypto.verify(null,Buffer.from(text),key,Buffer.from(signature || "", "base64"))) fail("Invalid authorization.",403);
   return owner;
 }
@@ -115,7 +115,7 @@ async function build(req, rpc) {
   if (existing.some(Boolean)) {
     verifyMarket(existing,mintSigner.publicKey);
     verifyLock(existing[2],mintSigner.publicKey,liquidity,burn);
-    return {confirmed:true,mint:mintSigner.publicKey.toBase58()};
+    return {confirmed:true,mint:mintSigner.publicKey.toBase58(),listed:!!await redis("EXISTS","hz:coin:"+mintSigner.publicKey.toBase58())};
   }
   await rate("build:"+owner.toBase58(), 12);
   if (await rpc.getBalance(owner)<Number(BigInt(details.firstBuy))+5000) fail("Insufficient wallet balance.");
@@ -158,6 +158,22 @@ module.exports = async function handler(req,res) {
       return res.json(config);
     }
     if((action==="official-tape"||action==="official-metrics") && req.method==="GET") return await require("../lib/official-market.cjs")(req,res,redis);
+    if(action==="project-ledger" && req.method==="GET")return await require("../lib/ledger.cjs").project(req,res,redis);
+    if(action==="action-receipt" && req.method==="GET")return await require("../lib/ledger.cjs").receipt(req,res,redis);
+    if(action==="wallet-launches" && req.method==="POST"){
+      const {details,signature}=req.body||{};
+      const owner=authorize(details,signature,"Hertzline launch history").toBase58();
+      const cursor=String(req.query.cursor||"0");
+      if(!/^\d{1,20}$/.test(cursor))fail("Invalid cursor.");
+      const [next,keys]=await redis("SCAN",cursor,"MATCH","hz:wallet:launch/"+owner+"/*","COUNT",150);
+      const launches=await Promise.all(keys.map(async key=>{
+        const id=key.slice("hz:wallet:launch/".length);
+        const mint=derive("mint",id).publicKey.toBase58();
+        const [record,confirmed,listed,meta]=await redis("MGET","hz:mint:"+mint,"hz:confirmed:"+mint,"hz:coin:"+mint,"hz:coin-info:"+mint);
+        return record?{mint,name:JSON.parse(meta||"{}").name||mint,confirmed:!!confirmed,listed:!!listed}:null;
+      }));
+      return res.json({cursor:String(next),launches:launches.filter(Boolean)});
+    }
     if(action==="terminal" && req.method==="GET") return await require("../lib/terminal.cjs")(req,res,redis);
     if (action==="coins" && req.method==="GET") return await require("../lib/coins.cjs").list(req,res,redis);
     if (action==="execution" || action==="operator") return await require("../lib/operations.cjs")(req,res,redis);
@@ -229,12 +245,18 @@ module.exports = async function handler(req,res) {
       const record=await redis("GET","hz:mint:"+mint.toBase58());
       if (!record) fail("Unknown launch.",404);
       const infos=await rpc.getMultipleAccountsInfo(ruleAddresses(mint),"confirmed");
-      if (!infos[0]) return res.json({confirmed:false});
+      if(!infos[0]){
+        const sig=req.query.signature;
+        if(!sig)return res.json({confirmed:false});
+        if(!/^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(sig))fail("Invalid transaction signature.");
+        const [statuses,height]=await Promise.all([rpc.getSignatureStatuses([sig],{searchTransactionHistory:true}),rpc.getBlockHeight("finalized")]);
+        return res.json({confirmed:false,found:!!statuses.value[0],failed:!!statuses.value[0]?.err,height});
+      }
       verifyMarket(infos,mint);
       verifyLock(infos[2],mint,new PublicKey(JSON.parse(record).address),await buybackReserve());
       await redis("SET","hz:confirmed:"+mint.toBase58(),JSON.stringify({mint:mint.toBase58(),projectWallet:JSON.parse(record).address,reserve:identity.buybackReserve}),"NX");
       await require("../lib/coins.cjs").observe(rpc,redis,mint).catch(()=>{});
-      return res.json({confirmed:true,mint:mint.toBase58()});
+      return res.json({confirmed:true,mint:mint.toBase58(),listed:!!await redis("EXISTS","hz:coin:"+mint.toBase58())});
     }
     fail("Unknown request.",404);
   } catch(error) {

@@ -7,7 +7,7 @@ const {Connection,Keypair,PublicKey,SystemProgram}=require("@solana/web3.js");
 const {PUMP_FEE_PROGRAM_ID,PUMP_SDK,OnlinePumpSdk}=require("@pump-fun/pump-sdk");
 const {verifyMarket,verifyLock,ruleAddresses}=require("../beat-feed/lib/launch.cjs");
 const identity=require("../beat-feed/authority.json");
-const {submit,reconcile,readReceipts}=require("./transactions.cjs");
+const {submit,reconcile,readReceipts,usage}=require("./transactions.cjs");
 const {trade,spend,delta}=require("./pool.cjs");
 const endpoint="https://hertzline-market-feed.vercel.app/api/creator?action=";
 async function request(action,body,mm) {
@@ -84,6 +84,8 @@ async function main() {
   const rpc=new Connection("https://solana-rpc.publicnode.com",{commitment:"confirmed",fetch:transport,disableRetryOnRateLimit:true});
   if(await rpc.getGenesisHash()!=="5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d") throw Error("Wrong network");
   // The worker lock covers both cycles. Only the official market runs between full project scans.
+  const scanId=crypto.randomUUID();
+  await request("operator",{op:"scan-start",scanId},mm).catch(()=>{});
   const cachePath=path.join(__dirname,"state","project-scan.json");
   const previous=fs.existsSync(cachePath)?JSON.parse(fs.readFileSync(cachePath,"utf8")):null;
   const scanStart=Date.now();
@@ -91,7 +93,7 @@ async function main() {
   const [records,info,mmBalance,reserveBalance]=await Promise.all([
     full?registry(mm):[],request("info"),rpc.getBalance(mm.publicKey),rpc.getBalance(reserve)]);
   if(info.buybackReserve!==identity.buybackReserve) throw Error("Remote custody mismatch");
-  const status={registered:records.length,verified:0,errors:0,projectsState:"idle",buyback:info.buybackMint?"checked":"awaiting_mint",
+  const status={scanId,projects:{},registered:records.length,verified:0,errors:0,projectsState:"idle",buyback:info.buybackMint?"checked":"awaiting_mint",
     mmLamports:String(mmBalance),reserveLamports:String(reserveBalance)};
   const pinned=()=>JSON.parse(fs.readFileSync(path.join(__dirname,"../web/market.json"),"utf8")).officialMint;
   const configured=pinned();
@@ -115,36 +117,78 @@ async function main() {
   for(let i=0;i<records.length;i++) {
     try {
       const p=await inspect(rpc,records[(start+i)%records.length],mm,reserve);
-      if(!p) continue;
+      if(!p){status.projects[records[(start+i)%records.length].mint]="waiting_market";continue;}
       status.verified++;
       const record=records[(start+i)%records.length];
       try {await request("operator",{op:"observe",mint:record.mint,kind:record.kind,address:record.address},mm);}
       catch {process.stderr.write("Directory observation deferred.\n");}
       if(!submitted) {
         status.projectsState=waiting ? prior : !funded ? "waiting_fee_payer" : await project(rpc,mm,reserve,p);
+        status.projects[record.mint]=status.projectsState;
         submitted=status.projectsState==="submitted";
-      }
-    } catch {status.errors++;}
+      }else status.projects[record.mint]="waiting_confirmation";
+    } catch {status.errors++;status.projects[records[(start+i)%records.length].mint]="review_required";}
   }
   if(status.errors&&!submitted)status.projectsState="review_required";
   if(full && waiting)status.projectsState=prior;
   const projectSnapshot=full?{
     registered:status.registered,verified:status.verified,errors:status.errors,
-    projectsState:status.projectsState,buyback:status.buyback,projectsCheckedAt:Date.now()
+    projects:status.projects,projectsState:status.projectsState,buyback:status.buyback,projectsCheckedAt:Date.now()
   }:previous.snapshot;
   Object.assign(status,projectSnapshot);
   status.officialState=!info.buybackMint?"awaiting_mint":!approved?"review_required":waiting?prior:!funded?"waiting_fee_payer":submitted?"waiting_confirmation":"idle";
   if(approved&&funded&&!waiting&&!submitted){
-    try {status.officialState=await require("./official-mm.cjs").runOfficial(rpc,mm,new PublicKey(approved),mmBalance,guard);}
+    status.decision={};
+    try {status.officialState=await require("./official-mm.cjs").runOfficial(rpc,mm,new PublicKey(approved),mmBalance,guard,status.decision);}
     catch {status.officialState="review_required";status.errors++;}
   }
-  const nextCheckAt=Number(process.env.HERTZ_NEXT_CHECK_MS);
-  if(Number.isSafeInteger(nextCheckAt))status.nextCheckAt=nextCheckAt;
-  const finalized=readReceipts().filter(r=>!r.failed);
+  let nextCheckAt=Number(process.env.HERTZ_NEXT_CHECK_MS);
+  if(process.platform==="win32" && process.env.HERTZ_PYTHON){
+    try{
+      const {execFileSync}=require("node:child_process");
+      nextCheckAt=Number(execFileSync(process.env.HERTZ_PYTHON,[path.join(__dirname,"schedule.py")],{encoding:"utf8",windowsHide:true,timeout:3500}).trim());
+    }catch{nextCheckAt=NaN;}
+  }
+  if(process.platform==="linux" && process.env.CREDENTIALS_DIRECTORY){
+    try{
+      const {execFileSync}=require("node:child_process");
+      const next=execFileSync("systemctl",["show","hertzline-mm.timer","--property=NextElapseUSecRealtime","--value"],{encoding:"utf8",timeout:1500});
+      nextCheckAt=Date.parse(next.trim());
+    }catch{nextCheckAt=NaN;}
+  }
+  if(Number.isSafeInteger(nextCheckAt)&&nextCheckAt>Date.now()){
+    status.nextCheckAt=nextCheckAt;
+  }
+  const pendingPath=path.join(__dirname,"state","pending.json");
+  if(fs.existsSync(pendingPath)){
+    const {signature,mint,kind}=JSON.parse(fs.readFileSync(pendingPath,"utf8"));
+    status.pending={signature,mint,kind};
+  }
+  const all=readReceipts();
+  status.budget=usage(all);
+  status.budget.groups={};
+  for(const r of all.filter(r=>r.time>Date.now()-86400000)){
+    const group=status.budget.groups[r.kind]??={count:0,used:0};
+    group.count++;group.used+=r.budget;
+  }
+  const finalized=all.filter(r=>!r.failed);
   status.marketSources=finalized.filter(r=>r.mint===approved && (r.kind.startsWith("official_")||r.kind==="buyback_burn"))
     .slice(-120).map(r=>({signature:r.signature,source:r.kind==="buyback_burn"?"reserve":"inventory"}));
   status.receipts=finalized.slice(-5).reverse().map(({signature,kind,mint,slot})=>({signature,kind,mint,slot}));
   await request("operator",{op:"status",...status},mm);
+  // Send finalized receipt metadata separately. Resume from the local append-only journal on restart.
+  const cursorPath=path.join(__dirname,"state","published-receipts.json");
+  const priorCursor=fs.existsSync(cursorPath)?JSON.parse(fs.readFileSync(cursorPath,"utf8")):null;
+  const first=priorCursor?finalized.findIndex(r=>r.signature===priorCursor)+1:0;
+  const batch=finalized.slice(first,first+48).map(({mint,kind,signature,time,slot,burnLedger,tokenDelta})=>
+    ({mint,kind,signature,time,slot,burnLedger,tokenDelta}));
+  if(batch.length){
+    try{
+      await request("operator",{op:"archive",batch},mm);
+      fs.writeFileSync(cursorPath+".new",JSON.stringify(batch.at(-1).signature),{flush:true});
+      fs.renameSync(cursorPath+".new",cursorPath);
+    }catch{process.stderr.write("Receipt publication deferred.\n");}
+  }
   if(full){
     fs.writeFileSync(cachePath+".new",JSON.stringify({startedAt:scanStart,snapshot:projectSnapshot}),{flush:true});
     fs.renameSync(cachePath+".new",cachePath);

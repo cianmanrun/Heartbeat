@@ -37,7 +37,7 @@ function parseTrades(tx,mint,pool,events=[]) {
     if(event.name==="CreateEvent" && d.mint?.toString()===mint)
       events.push({type:"launch",time:tx.blockTime*1000,signature:tx.transaction.signatures[0],operator:false});
     if(event.name==="DepositEvent" && signed && d.pool?.toString()===pool)
-      events.push({type:"liquidity",time:tx.blockTime*1000,signature:tx.transaction.signatures[0],operator:true});
+      events.push({type:"liquidity",quote:String(d.quote_amount_in),base:String(d.base_amount_in),lp:String(d.lp_token_amount_out),time:tx.blockTime*1000,signature:tx.transaction.signatures[0],operator:true});
     if(curve ? d.mint.toString()!==mint : !["BuyEvent","SellEvent"].includes(event.name)||d.pool.toString()!==pool)continue;
     const buy=curve?d.is_buy:event.name==="BuyEvent";
     const quote=curve?(number(d.sol_amount)||number(d.quote_amount)):number(buy?d.quote_amount_in:d.quote_amount_out);

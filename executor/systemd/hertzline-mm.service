@@ -1,0 +1,18 @@
+[Unit]
+Description=Hertzline mainnet executor
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=hertzline
+WorkingDirectory=/opt/hertzline/executor
+LoadCredentialEncrypted=signer:/etc/credstore.encrypted/hertzline-signer
+ExecStart=/usr/bin/flock -n /opt/hertzline/executor/state/service.lock /bin/sh -ec 'exec /usr/bin/node run.cjs < "$$CREDENTIALS_DIRECTORY/signer"'
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/hertzline/executor/state
+UMask=0077
+TimeoutStartSec=8min

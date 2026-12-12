@@ -45,6 +45,7 @@ function disconnectView() {
   stopWatching?.();
   stopWatching = null;
   selected = account = null;
+  byId("myLaunches").hidden=true;byId("recovered").replaceChildren();
   accountLabel.hidden = switchButton.hidden = true;
   button.textContent = "Connect wallet";
   button.disabled = false;
@@ -54,6 +55,7 @@ function selectAccount(wallet, accounts) {
   if (!found) { disconnectView(); return false; }
   selected = wallet;
   account = found;
+  byId("recovered").replaceChildren();byId("myLaunches").hidden=false;
   accountLabel.textContent = found.address.slice(0, 5) + "..." + found.address.slice(-5);
   accountLabel.title = found.address;
   accountLabel.hidden = switchButton.hidden = false;
@@ -130,14 +132,66 @@ function lamports() {
   if (value>50000000000n) throw Error("First buy is limited to 50 SOL.");
   return String(value);
 }
-function receipt(mint) {
+function receipt(mint,listed=false) {
   const link = document.createElement("a");
   link.href = "https://pump.fun/coin/" + mint; link.target = "_blank"; link.rel="noopener noreferrer";
   link.textContent = "View coin on pump.fun";
   const directory=document.createElement("a");
   directory.href=new URL("../c/?mint="+encodeURIComponent(mint),location.href).href;
   directory.textContent="View on Hertzline";
-  status.replaceChildren("Launch and creator-fee lock confirmed. ",directory," · ",link);
+  status.replaceChildren(listed?"Mint confirmed 路 Fee lock verified 路 Listed in Coins. ":"Mint confirmed 路 Fee lock verified 路 Directory indexing. ",...(listed?[directory]:[])," 路 ",link);
+}
+function reviewLaunch(data,prepared){
+  const terms=byId("launchTerms");terms.replaceChildren();
+  for(const [label,value] of [["Token",data.name+" ($"+data.symbol+")"],["First buy",(Number(data.firstBuy)/1e9)+" SOL"],
+    ["Estimated total wallet debit",prepared.estimatedDebit==null?"Unavailable":(prepared.estimatedDebit/1e9)+" SOL"],
+    ["Project liquidity · 80%",prepared.liquidity],["Buyback reserve · 20%",prepared.reserve]]){
+    const a=document.createElement("dt"),b=document.createElement("dd");a.textContent=label;b.textContent=value;terms.append(a,b);
+  }
+  const dialog=byId("launchReview");dialog.returnValue="";dialog.showModal();
+  return new Promise(resolve=>dialog.addEventListener("close",()=>resolve(dialog.returnValue==="approve"),{once:true}));
+}
+byId("recoverLaunches").onclick=async()=>{
+  const current=account,wallet=selected,root=byId("recovered"),trigger=byId("recoverLaunches");
+  if(!current)return;
+  trigger.disabled=true;root.textContent="Approve the read-only history request in your wallet.";
+  try{
+    const details={owner:current.address,time:Date.now()};
+    const [approved]=await wallet.features["solana:signMessage"].signMessage({account:current,
+      message:new TextEncoder().encode("Hertzline launch history\n"+JSON.stringify(details))});
+    const body=JSON.stringify({details,signature:bytes64(approved.signature)});
+    let cursor="0";const records=new Map();
+    do{
+      const page=await request("wallet-launches",{method:"POST",headers:{"Content-Type":"application/json"},body},"&cursor="+cursor);
+      if(account?.address!==current.address)return;
+      for(const row of page.launches)records.set(row.mint,row);
+      cursor=page.cursor;
+    }while(cursor!=="0");
+    root.replaceChildren();
+    for(const row of records.values()){
+      const p=document.createElement("p"),link=document.createElement("a");
+      link.textContent=row.name;link.href=row.listed?"../c/?mint="+row.mint:"https://solscan.io/token/"+row.mint;
+      p.append(link," · ",row.listed?"Listed in Coins":row.confirmed?"Fee lock verified":"Prepared");
+      if(!row.listed){
+        const check=document.createElement("button");check.type="button";check.className="txt";check.textContent="Check confirmation";
+        check.onclick=async()=>{try{const s=await request("confirm",{},"&mint="+row.mint);
+          if(s.confirmed)receipt(row.mint,s.listed);else status.textContent="Mint awaiting confirmation. "+row.mint;
+        }catch(e){status.textContent=e.message;}};p.append(" ",check);
+      }
+      root.append(p);
+    }
+    if(!records.size)root.textContent="No launches found for this wallet.";
+  }catch(e){if(account?.address===current.address)root.textContent=e.message;}
+  finally{trigger.disabled=false;}
+};
+function transactionId(bytes){
+  if(!(bytes instanceof Uint8Array)||bytes.length!==64)throw Error("Wallet returned an invalid signature.");
+  const alphabet="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  let n=0n,text="";
+  for(const byte of bytes)n=n*256n+BigInt(byte);
+  while(n){text=alphabet[Number(n%58n)]+text;n/=58n;}
+  for(const byte of bytes){if(byte)break;text="1"+text;}
+  return text;
 }
 async function launch() {
   if (busy || !byId("lf").reportValidity()) return;
@@ -157,8 +211,14 @@ async function launch() {
     const state = JSON.parse(localStorage.getItem(key) || "null") || {id:crypto.randomUUID()};
     localStorage.setItem(key,JSON.stringify(state));
     if (state.mint) {
-      const checked = await request("confirm", {}, "&mint=" + encodeURIComponent(state.mint));
-      if (checked.confirmed) { receipt(state.mint); return; }
+      const extra=state.signature?"&signature="+encodeURIComponent(state.signature):"";
+      const checked = await request("confirm", {}, "&mint=" + encodeURIComponent(state.mint)+extra);
+      if(!checked.confirmed && state.signature && !checked.failed &&
+          (checked.found || checked.height<=state.lastValidBlockHeight)){
+        status.textContent="Submitted · Awaiting confirmation for "+state.mint;
+        return;
+      }
+      if (checked.confirmed) { receipt(state.mint,checked.listed); return; }
     }
     const details = {...data,id:state.id,time:Date.now()};
     const json = JSON.stringify(details);
@@ -168,17 +228,21 @@ async function launch() {
     status.textContent = "Checking the launch and permanent 80/20 fee lock on Solana.";
     const prepared = await request("build",{method:"POST",headers:{"Content-Type":"application/octet-stream",
       "X-Hertz-Details":bytes64(encoder.encode(json)),"X-Hertz-Signature":bytes64(approved.signature)},body:file});
-    if (prepared.confirmed) { receipt(prepared.mint); return; }
+    if (prepared.confirmed) { receipt(prepared.mint,prepared.listed); return; }
     if (account?.address !== current.address || selected !== wallet) throw Error("Wallet changed. Reconnect before signing.");
     state.mint=prepared.mint; localStorage.setItem(key,JSON.stringify(state));
+    if(!await reviewLaunch(data,prepared)){status.textContent="Review closed. The prepared mint remains in My launches.";return;}
+    if(account?.address!==current.address || selected!==wallet)throw Error("Wallet changed. Review the launch again.");
     status.textContent = "Review the creation transaction in your wallet.";
-    await wallet.features["solana:signAndSendTransaction"].signAndSendTransaction({account:current,chain:mainnet,
+    const [sent]=await wallet.features["solana:signAndSendTransaction"].signAndSendTransaction({account:current,chain:mainnet,
       transaction:Uint8Array.from(atob(prepared.transaction),char=>char.charCodeAt(0))});
-    status.textContent = "Waiting for the mint and locked fee recipients to confirm.";
+    status.textContent = "Submitted · Waiting for mint confirmation and fee-lock verification.";
+    state.signature=transactionId(sent.signature);state.lastValidBlockHeight=prepared.lastValidBlockHeight;
+    localStorage.setItem(key,JSON.stringify(state));
     for (let attempt=0;attempt<15;attempt++) {
       await new Promise(done=>setTimeout(done,2000));
       const checked=await request("confirm",{},"&mint="+encodeURIComponent(state.mint));
-      if (checked.confirmed) { receipt(state.mint); return; }
+      if (checked.confirmed) { receipt(state.mint,checked.listed); return; }
     }
     status.textContent = "Confirmation pending for " + state.mint + ". Retry to check this same mint.";
   } catch(error) { status.textContent=error.message || "Launch interrupted. Retry with the same token details."; }
@@ -254,14 +318,14 @@ async function showExecution() {
       latest.verified+" verified "+(latest.verified===1?"launch. ":"launches. ")+(labels[latest.projectsState] || "");
     if(latest.officialState){
       const official={awaiting_mint:"Waiting for the official mint.",idle:"Monitoring inventory.",waiting_market:"Waiting for a supported SOL market."};
-      panel.append(" HERTZLINE MM · "+(official[latest.officialState]||labels[latest.officialState]));
+      panel.append(" HERTZLINE MM 路 "+(official[latest.officialState]||labels[latest.officialState]));
     }
     for(const receipt of latest.receipts || []) {
       const link=document.createElement("a");
       link.href="https://solscan.io/tx/"+receipt.signature;link.target="_blank";link.rel="noopener noreferrer";
       link.textContent=({fee_distribution:"Fee distribution",fee_split:"Fee split",liquidity:"Liquidity deposit",buyback_burn:"Buyback and burn",
         official_buy:"Buy",official_support:"Support",official_step:"Step",official_return:"Return",official_burn:"Burn"})[receipt.kind];
-      panel.append(" · ",link);
+      panel.append(" 路 ",link);
     }
   } catch {panel.textContent="Mainnet execution status is currently unavailable.";}
 }
