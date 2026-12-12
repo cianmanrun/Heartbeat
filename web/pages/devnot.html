@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Devnot &middot; Hertzline</title><meta name="description" content="Engineering notes on Hertzline, its market data and the work leading up to its first pool.">
+<title>Devnot &middot; Hertzline</title><meta name="description" content="Why we built Hertzline as an independent upgrade to Heartbeat, what its trades taught us, and how we are putting creator fees to work.">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
 <link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
@@ -10,6 +10,30 @@
 <script defer src="/assets/navigation.js"></script>
 </head><body>
 <!--header-->
-<main class="use"><div class="hero"><h1>Devnot</h1><p class="sub">Engineering notes on Hertzline, its market data and the work leading up to its first pool.</p></div><div class="ways"><section class="way"><div class="wh"><span class="n" aria-hidden="true">1</span><h2>First public frontend</h2><p class="lead">The current release establishes the terminal and creator setup flow.</p></div><ol class="steps"><li><span>The terminal has dedicated fields for fee receipts, liquidity deposits and two-sided price impact.</span></li><li><span>The coin directory starts with an empty registry. New listings require a verified mint, pool and fee recipient.</span></li><li><span>Creators can preview a SOL-paired project locally in the setup form. The official token address will appear in the header once published.</span></li></ol></section><section class="way"><div class="wh"><span class="n" aria-hidden="true">2</span><h2>Next milestones</h2><p class="lead">Planned work before live liquidity execution.</p></div><ol class="steps"><li><span>Reconcile confirmed fee receipts and reserve balances with Solana transaction signatures.</span></li><li><span>Replay quiet and active markets to compare both sides of a fixed-size quote before and after a deposit.</span></li><li><span>Test budget limits, duplicate transaction handling and recovery after an interrupted deposit. Publish the first market once its vault and LP ownership can be verified.</span></li></ol></section></div><div class="foot"><a href="/create/">Create</a> <a href="/devnot/">Devnot</a> <a href="/docs/">Docs</a></div></main>
+<main class="use">
+  <div class="hero">
+    <h1>Devnot</h1>
+    <p class="sub">We built Hertzline as an independent upgrade to Heartbeat. It started with a question we kept coming back to while watching $BEAT trade. After the creator fees have been spent and the chart goes quiet, what does the next trader get?</p>
+  </div>
+  <article class="ways" aria-label="Developer note for December 12, 2026">
+    <section class="way">
+      <div class="wh"><span class="n" aria-hidden="true">1</span><h2>Reading the trades behind the beat</h2></div>
+      <p>Heartbeat gave each coin a dedicated wallet and used creator fees to keep it trading. You could watch the wallet work, one beat at a time. We liked that enough to open the transactions behind the labels.</p>
+      <p>Our reverse engineering started there. We matched the actions on the public chart to Solana signatures, then followed the SOL, token transfers and burn instructions. One $BEAT trade labeled <strong>Support</strong> spent about 3.13 SOL to buy 210,108 BEAT. In that same transaction, 3,292 BEAT were burned. Seeing those two amounts side by side changed how we read that single mark on the chart.</p>
+      <p class="note"><a href="https://solscan.io/tx/nkNrHnpb8yXndrnAyqcGUh79LJ2zo8ycqw5T3iJrmPgiLx5wZQKD3QdezpUMWE4xo4zQ5CosrTSqLqJpj1gij6e">Inspect the Support transaction on Solscan</a></p>
+      <p>We also traced examples of <strong>Step</strong> and <strong>Return</strong>. Both were sales. The receipts tell us which asset left the wallet and how much came back. The exact inventory threshold that triggered either sale is still an open question. The thresholds in Hertzline are our own engineering choices.</p>
+      <p class="note"><a href="https://solscan.io/tx/61jqpNoamFBVxo7Ed6LeHQQAQnwmGy7WtEJ5puRh3eyQ1kc4m56wcmdXZ4LvCDjQWRmtYKa2GYZ3v6KUmJHGdT7n">Step receipt</a> &middot; <a href="https://solscan.io/tx/4uNkUkC1UJK1iFLecvKaHJFZHEhbbNGTWE1rVoJkK16yLKRPHwm57pwzaCFBsscWd4V5ZzsEfFog8pjf8guEW572">Return receipt</a> &middot; <a href="https://hrtbt.fun/use">Heartbeat's original design</a></p>
+    </section>
+    <section class="way">
+      <div class="wh"><span class="n" aria-hidden="true">2</span><h2>What we changed in Hertzline</h2></div>
+      <p>The limitation we ran into was simple. A wallet can buy and then sell. Both trades add to reported volume, and both cost fees. That volume alone tells a holder very little about the price they could get if they wanted to sell.</p>
+      <p>For launches created through Hertzline, 80% of creator fees go to the project's liquidity wallet and 20% go to a separate HERTZ buyback reserve. The project wallet can accumulate SOL while the coin is on its bonding curve. Once it has enough funds and a supported SOL-paired PumpSwap pool, the executor can buy tokens and deposit both sides in one transaction. The project wallet holds the resulting LP tokens.</p>
+      <p>For the official HERTZ wallet, we let inventory and market depth decide the trade size. A thin market gets a smaller order. If that order is too small or the daily budget is spent, the wallet skips it. A quiet chart is an acceptable outcome.</p>
+      <p>The first thing we want to measure is what a deposit buys a holder. We'd like to show the quote for the same size sale immediately before and after a deposit, alongside its receipt. That comparison is still ahead of us. Today you can inspect finalized execution receipts on Create and read the wallet limits in Docs.</p>
+      <p class="note"><a href="/create/#executionState">View execution receipts</a> &middot; <a href="/docs/">Read the wallet rules</a></p>
+    </section>
+  </article>
+  <div class="foot"><time datetime="2026-12-12">December 12, 2026</time> <a href="/create/">Create</a> <a href="/devnot/">Devnot</a> <a href="/docs/">Docs</a></div>
+</main>
 
 </body></html>
