@@ -32,10 +32,10 @@ async function check(){
     for(const action of ["buy","support","step","return","burn"]){
       const m=await market(rpc,mint,payer);
       if(!m)throw Error("Fixture market unavailable");
-      const setup=await plan(m,"buy",15000000n), acquired=BigInt(setup.tokenDelta);
+      const setup=await plan(m,"buy",10000000n), acquired=BigInt(setup.tokenDelta);
       const sellOrBurn=["step","return","burn"].includes(action);
       const planState=sellOrBurn?{...m,inventory:m.inventory+acquired}:m;
-      if(sellOrBurn&&m.curve)planState.curve={...m.curve,realQuoteReserves:m.curve.realQuoteReserves.addn(14000000)};
+      if(sellOrBurn&&m.curve)planState.curve={...m.curve,realQuoteReserves:m.curve.realQuoteReserves.addn(9000000)};
       const order=await plan(planState,action,sellOrBurn?acquired/5n:6000000n);
       const keys=order.checks.map(c=>c.address);
       // Prime an unsigned fixture only in the simulated transaction; compare against the same setup.

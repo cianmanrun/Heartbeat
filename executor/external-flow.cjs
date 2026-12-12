@@ -6,7 +6,7 @@ const identity = require("../beat-feed/authority.json");
 
 const lifetimeMs = 90000;
 // Allow the quote and its pre-broadcast recheck time to finish before the
-// oldest input expires. Consecutive one-minute scans overlap by 15 seconds.
+// oldest input expires. Consecutive 30-second scans overlap by 45 seconds.
 const observationMs = 75000;
 const maxEntries = 64;
 const tokenPrograms = new Set([String(TOKEN_PROGRAM_ID), String(TOKEN_2022_PROGRAM_ID)]);

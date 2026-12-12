@@ -4,9 +4,9 @@ const {NATIVE_MINT,TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID,unpackMint,getExtensio
   getAssociatedTokenAddressSync,createAssociatedTokenAccountIdempotentInstruction}=require("@solana/spl-token");
 const {PUMP_PROGRAM_ID,PUMP_SDK,OnlinePumpSdk,bondingCurvePda,getBuyTokenAmountFromSolAmount,getSellSolAmountFromTokenAmount}=require("@pump-fun/pump-sdk");
 const {OnlinePumpAmmSdk,PUMP_AMM_SDK,PUMP_AMM_PROGRAM_ID,canonicalPumpPoolPda,buyQuoteInput,sellBaseInput}=require("@pump-fun/pump-swap-sdk");
-const {submit,readReceipts}=require("./transactions.cjs");
+const {submit,readReceipts,officialSwapCapLamports}=require("./transactions.cjs");
 const memo=new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
-const cap=30000000n, keep=20000000n, referenceCash=120000000n, floor=5000000n;
+const swapCap=BigInt(officialSwapCapLamports), burnCap=30000000n, keep=20000000n, referenceCash=120000000n, floor=5000000n;
 const min=(...a)=>a.reduce((v,n)=>n<v?n:v);
 const big=v=>BigInt(v.toString());
 const bn=v=>new BN(v.toString());
@@ -51,7 +51,7 @@ function choose(m,cash,earmarked,signal){
   const total=available+value;
   if(!total)return null;
   if(earmarked>0n&&inventory>=earmarked&&earmarked*effective/base>=100000n) {
-    const rawAmount=min(earmarked,cap*base/effective);
+    const rawAmount=min(earmarked,burnCap*base/effective);
     if(rawAmount*effective/base>=100000n)return {action:"burn",amount:rawAmount};
   }
   if(!signal)return null;
@@ -59,7 +59,7 @@ function choose(m,cash,earmarked,signal){
   const above=!signal.drained && value*100n>total*50n;
   if(!below&&!above)return null;
   const gap=below?total*45n/100n-value:value-total*50n/100n;
-  const size=min(gap,signal.displacement/10n,cap,depth/400n,below?available:cap);
+  const size=min(gap,signal.displacement/10n,swapCap,depth/400n,below?available:swapCap);
   if(size<floor)return null;
   if(below)return {action:inventory>0n&&value*100n<total*15n?"support":"buy",amount:size};
   const free=inventory>earmarked?inventory-earmarked:0n;
@@ -101,7 +101,7 @@ async function plan(m,action,size){
     checks.push({address:user,ok:(a,b)=>a&&b&&BigInt(b.lamports-a.lamports)+30000n>=big(q.minQuote)});
   }else if(action==="burn"){if(size>m.inventory)throw Error("Insufficient burn balance");burn=size;}
   else throw Error("Unknown official action");
-  if(!size||budget>cap)throw Error("Order outside cap");
+  if(!size||budget>(action==="burn"?burnCap:swapCap))throw Error("Order outside cap");
   if(burn){
     instructions.push(createBurnCheckedInstruction(ata,mint,user,burn,token.decimals,[],tokenProgram));
     tokenDelta-=burn;

@@ -39,7 +39,10 @@ async function check(){
     const {tx,m}=fixture(buy);m.inventory=inventory;
     const sig=signalFromSwap(tx,m,[],now);
     assert.equal(sig.drained,!buy);
-    assert.equal(choose(m,130000000n,0n,sig)?.action,action);
+    const choice=choose(m,130000000n,0n,sig);
+    assert.equal(choice?.action,action);
+    const notional=buy ? choice.amount*m.effective/m.base : choice.amount;
+    assert(notional<=10000000n && notional>=5000000n);
     assert.equal(choose(m,130000000n,0n),null);
     assert.equal(signalFromSwap(tx,m,[{sourceSignature:"source"}],now),null);
     assert.equal(signalFromSwap(tx,m,[],now+90000),null);
