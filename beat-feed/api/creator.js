@@ -8,7 +8,7 @@ const identity = require("../authority.json");
 const chain = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 const allowedOrigin = "https://cianmanrun.github.io";
 const missing = () => ["HERTZ_MINT_SEED",
-  "KV_REST_API_URL", "KV_REST_API_TOKEN", "PINATA_JWT", "SOLANA_RPC_URL", "HERTZ_LOOKUP_TABLE"]
+  "KV_REST_API_URL", "KV_REST_API_TOKEN", "SOLANA_RPC_URL", "HERTZ_LOOKUP_TABLE"]
   .some(key => !env[key]) || env.HERTZ_LAUNCH_ENABLED !== "true";
 function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
 async function redis(...command) {
@@ -49,6 +49,18 @@ async function rate(key, limit) {
   if (n > limit) fail("Request limit reached. Try again later.", 429);
 }
 async function pin(file, name) {
+  if (!env.PINATA_JWT) {
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const cid = crypto.createHash("sha256").update(bytes).digest("base64url");
+    const key = "hz:public-media:" + cid;
+    if (await redis("GET",key)) return "https://hertzline-market-feed.vercel.app/m/" + cid;
+    const chunkSize = 96000;
+    const parts = Math.ceil(bytes.length / chunkSize);
+    await Promise.all(Array.from({length:parts}, (_, index) =>
+      redis("SET",key+":"+index,bytes.subarray(index*chunkSize,(index+1)*chunkSize).toString("base64"),"NX")));
+    await redis("SET",key,JSON.stringify({type:file.type, parts}),"NX");
+    return "https://hertzline-market-feed.vercel.app/m/"+cid;
+  }
   const form = new FormData();
   form.append("network","public"); form.append("file", file, name);
   const response = await fetch("https://uploads.pinata.cloud/v3/files", {method:"POST",headers:{Authorization:"Bearer " + env.PINATA_JWT},body:form});
@@ -72,6 +84,11 @@ function authorize(details, signature) {
 }
 function validate(details, image) {
   const {name,symbol,description,firstBuy, mediaType, imageHash} = details;
+  const jpeg = image[0]===255 && image[1]===216 && image[2]===255;
+  const png = image.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"));
+  const gif = ["GIF87a","GIF89a"].includes(image.toString("ascii",0,6));
+  const webp = image.toString("ascii",0,4)==="RIFF" && image.toString("ascii",8,12)==="WEBP";
+  if (!({"image/png":png,"image/jpeg":jpeg,"image/gif":gif,"image/webp":webp})[mediaType]) fail("Image content does not match its file type.");
   if (typeof name !== "string" || !name.trim() || Buffer.byteLength(name)>32 || !/^[A-Za-z0-9]{1,10}$/.test(symbol)) fail("Check the name and ticker.");
   if (typeof description !== "string" || description.length>500) fail("Description is too long.");
   if (!/^\d{1,11}$/.test(firstBuy) || BigInt(firstBuy)>50000000000n) fail("First buy must be at most 50 SOL.");
@@ -116,10 +133,11 @@ async function build(req, rpc) {
     await redis("SET",key+":uri",uri,"NX");
     uri = await redis("GET",key+":uri");
   }
-  const table = (await rpc.getAddressLookupTable(new PublicKey(env.HERTZ_LOOKUP_TABLE))).value;
-  if (!table || !table.isActive()) fail("Launch address table unavailable.",503);
+  const lookupTables = (await Promise.all(env.HERTZ_LOOKUP_TABLE.split(",").map(async value =>
+    (await rpc.getAddressLookupTable(new PublicKey(value.trim()))).value))).filter(table => table?.isActive());
+  if (!lookupTables.length) fail("Launch address table unavailable.",503);
   await redis("SET","hz:mint:"+mintSigner.publicKey.toBase58(),JSON.stringify({namespace:"launch/"+id,address:liquidity.toBase58()}));
-  return prepare({rpc,mintSigner,payer:owner,lookupTable:table,name:details.name,symbol:details.symbol,
+  return prepare({rpc,mintSigner,payer:owner,lookupTables,name:details.name,symbol:details.symbol,
     uri,liquidity,burn,firstBuy:details.firstBuy});
 }
 module.exports = async function handler(req,res) {
@@ -131,6 +149,21 @@ module.exports = async function handler(req,res) {
   if(req.method==="OPTIONS")return res.status(204).end();
   try {
     const action=req.query.action;
+    if (action==="media" && req.method==="GET") {
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(req.query.id)) fail("Invalid content identifier.");
+      const key = "hz:public-media:" + req.query.id;
+      const record = await redis("GET",key);
+      if (!record) fail("Media not found.",404);
+      const {type,parts}=JSON.parse(record);
+      const pieces=await Promise.all(Array.from({length:parts},(_,i)=>redis("GET",key+":"+i)));
+      if (pieces.some(part=>typeof part!=="string")) fail("Media unavailable.",503);
+      const bytes=Buffer.concat(pieces.map(part=>Buffer.from(part,"base64")));
+      if (crypto.createHash("sha256").update(bytes).digest("base64url")!==req.query.id) fail("Media integrity check failed.",503);
+      res.setHeader("Content-Type",type); res.setHeader("X-Content-Type-Options","nosniff");
+      res.setHeader("Access-Control-Allow-Origin","*");
+      res.setHeader("Cache-Control","public, max-age=31536000, immutable");
+      return res.status(200).send(bytes);
+    }
     if (action==="reserve" && req.method==="GET") {
       const rpc=new Connection(env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com","confirmed");
       if (await rpc.getGenesisHash()!==chain) fail("Reserve data unavailable.",503);
@@ -142,16 +175,15 @@ module.exports = async function handler(req,res) {
         officialMint:env.HERTZ_MINT || null});
     }
     if (action==="info" && req.method==="GET") return res.json({open:!missing(), buybackReserve:identity.buybackReserve, buybackMint:env.HERTZ_MINT || null, buybackState:env.HERTZ_MINT ? "awaiting_verified_market" : "reserve_only"});
-    if (missing()) fail("Mainnet launch and project wallets are awaiting activation.",503);
     if (req.headers.origin && req.headers.origin!==allowedOrigin) fail("Invalid origin.",403);
-    const rpc = new Connection(env.SOLANA_RPC_URL,"confirmed");
-    if (await rpc.getGenesisHash()!==chain) fail("Mainnet RPC unavailable.",503);
     if (action==="wallet" && req.method==="POST") {
       await rate("wallet:"+String(req.headers["x-vercel-forwarded-for"] || req.socket.remoteAddress),20);
       const id=requestId(req.body?.id);
       const address=await reserve("direct",id);
       return res.json({address:address.toBase58()});
     }
+    const rpc = new Connection(env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com","confirmed");
+    if (await rpc.getGenesisHash()!==chain) fail("Mainnet RPC unavailable.",503);
     if (action==="direct-check" && req.method==="POST") {
       const namespace="direct/"+requestId(req.body?.id);
       const saved=await redis("GET","hz:wallet:"+namespace);
@@ -171,7 +203,10 @@ module.exports = async function handler(req,res) {
       if (await redis("GET","hz:direct-mint:"+address)!==mint.toBase58()) fail("This wallet already belongs to another project.",409);
       return res.json({locked:true,mint:mint.toBase58()});
     }
-    if (action==="build" && req.method==="POST") return res.json(await build(req,rpc));
+    if (action==="build" && req.method==="POST") {
+      if (missing()) fail("Mainnet issuance is awaiting activation.",503);
+      return res.json(await build(req,rpc));
+    }
     if (action==="confirm" && req.method==="GET") {
       const mint=new PublicKey(req.query.mint);
       const record=await redis("GET","hz:mint:"+mint.toBase58());
@@ -180,6 +215,7 @@ module.exports = async function handler(req,res) {
       if (!infos[0]) return res.json({confirmed:false});
       verifyMarket(infos,mint);
       verifyLock(infos[2],mint,new PublicKey(JSON.parse(record).address),await buybackReserve());
+      await redis("SET","hz:confirmed:"+mint.toBase58(),JSON.stringify({mint:mint.toBase58(),projectWallet:JSON.parse(record).address,reserve:identity.buybackReserve}),"NX");
       return res.json({confirmed:true,mint:mint.toBase58()});
     }
     fail("Unknown request.",404);

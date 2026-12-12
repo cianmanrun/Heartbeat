@@ -1,7 +1,7 @@
 const { ComputeBudgetProgram, TransactionMessage, VersionedTransaction, PublicKey } = require("@solana/web3.js");
-const { TOKEN_2022_PROGRAM_ID, NATIVE_MINT } = require("@solana/spl-token");
+const { TOKEN_2022_PROGRAM_ID, NATIVE_MINT, getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction } = require("@solana/spl-token");
 const { OnlinePumpSdk, PUMP_SDK, PUMP_FEE_PROGRAM_ID, PUMP_PROGRAM_ID, bondingCurvePda, feeSharingConfigPda,
-  getBuyTokenAmountFromSolAmount, newBondingCurve } = require("@pump-fun/pump-sdk");
+  getBuyTokenAmountFromSolAmount } = require("@pump-fun/pump-sdk");
 const BN = require("bn.js");
 
 function verifyLock(info, mint, liquidity, burn) {
@@ -44,19 +44,24 @@ async function instructions({ payer, mint, name, symbol, uri, liquidity, burn, f
   const solAmount = new BN(firstBuy);
   const amount = getBuyTokenAmountFromSolAmount({ global, feeConfig, mintSupply: null,
     bondingCurve: null, amount: solAmount, quoteMint: NATIVE_MINT });
-  const curve = newBondingCurve(global, NATIVE_MINT);
-  curve.creator = feeSharingConfigPda(mint);
-  return result.concat(await PUMP_SDK.buyInstructions({ global, bondingCurve: curve,
-    associatedUserAccountInfo: null, mint, user: payer, amount, solAmount,
-    slippage: 0, tokenProgram: TOKEN_2022_PROGRAM_ID }));
+  const tokenProgram = TOKEN_2022_PROGRAM_ID;
+  const associated = getAssociatedTokenAddressSync(mint,payer,false,tokenProgram);
+  const feeRecipient = [global.feeRecipient,...global.feeRecipients].find(key => !key.equals(PublicKey.default));
+  const buybackFeeRecipient = global.buybackFeeRecipients.find(key => !key.equals(PublicKey.default));
+  if (!feeRecipient || !buybackFeeRecipient) throw Error("Pump protocol fee settings are unavailable.");
+  return result.concat(
+    createAssociatedTokenAccountIdempotentInstruction(payer,associated,payer,mint,tokenProgram),
+    await PUMP_SDK.getBuyInstructionRaw({user:payer,mint,creator:feeSharingConfigPda(mint),
+      amount,solAmount,feeRecipient,buybackFeeRecipient,tokenProgram})
+  );
 }
 
-async function prepare({ rpc, mintSigner, payer, lookupTable, ...form }) {
+async function prepare({ rpc, mintSigner, payer, lookupTables = [], ...form }) {
   const mint = mintSigner.publicKey;
   const ix = await instructions({ rpc, payer, mint, ...form });
   const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed");
   const message = new TransactionMessage({ payerKey: payer, recentBlockhash: blockhash, instructions: ix })
-    .compileToV0Message(lookupTable ? [lookupTable] : []);
+    .compileToV0Message(lookupTables);
   const tx = new VersionedTransaction(message);
   tx.sign([mintSigner]);
   const bytes = tx.serialize();

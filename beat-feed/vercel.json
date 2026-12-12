@@ -1,13 +1,26 @@
 {
   "rewrites": [
-    { "source": "/beat-snapshot", "destination": "https://hrtbt.fun/api/snap/main" }
+    {
+      "source": "/beat-snapshot",
+      "destination": "https://hrtbt.fun/api/snap/main"
+    },
+    {
+      "source": "/m/:id",
+      "destination": "/api/creator?action=media&id=:id"
+    }
   ],
   "headers": [
     {
       "source": "/beat-snapshot",
       "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "Access-Control-Expose-Headers", "value": "X-Hb-Mint, X-Hb-Circ, X-Hb-Beat, X-Hb-Symbol" }
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Access-Control-Expose-Headers",
+          "value": "X-Hb-Mint, X-Hb-Circ, X-Hb-Beat, X-Hb-Symbol"
+        }
       ]
     }
   ]
