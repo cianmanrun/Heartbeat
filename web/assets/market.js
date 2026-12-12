@@ -238,7 +238,7 @@ function kraken() {
       backoff = Math.min(15000, backoff * 2);
     };
   }
-  read(new URL("./reference.json", import.meta.url))
+  read(new URL("./reference.json?v=kraken1", import.meta.url))
     .then((data) => {
       if (!history.length) {
         reconcile(krakenRecords(data.trades));
