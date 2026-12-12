@@ -26,7 +26,7 @@ for src in sorted((root / "pages").glob("*.html")):
     route = "/" if name == "index" else "/" + name + "/"
     page_header = header.replace('href="' + route + '"', 'aria-current="page" href="' + route + '"')
     html = src.read_text("utf8").replace("<!--header-->", page_header)
-    html = html.replace("{{officialMint}}", mint or "")
+    html = html.replace("<!--waveform-->", waveform).replace("{{officialMint}}", mint or "")
     html = re.sub(r'((?:href|src)=")/(?!/)', lambda match: match[1] + base + "/", html)
     dest = out / (name + ".html" if name in {"index", "404"} else name + "/index.html")
     dest.parent.mkdir(parents=True, exist_ok=True)

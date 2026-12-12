@@ -1,0 +1,189 @@
+const crypto = require("node:crypto");
+const { Connection, Keypair, PublicKey, SystemProgram } = require("@solana/web3.js");
+const { PUMP_SDK, PUMP_FEE_PROGRAM_ID } = require("@pump-fun/pump-sdk");
+const { prepare, verifyLock, verifyMarket, ruleAddresses } = require("../lib/launch.cjs");
+
+const env = process.env;
+const identity = require("../authority.json");
+const chain = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
+const allowedOrigin = "https://cianmanrun.github.io";
+const missing = () => ["HERTZ_MINT_SEED",
+  "KV_REST_API_URL", "KV_REST_API_TOKEN", "PINATA_JWT", "SOLANA_RPC_URL", "HERTZ_LOOKUP_TABLE"]
+  .some(key => !env[key]) || env.HERTZ_LAUNCH_ENABLED !== "true";
+function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
+async function redis(...command) {
+  const response = await fetch(env.KV_REST_API_URL, { method: "POST", headers: {
+    Authorization: "Bearer " + env.KV_REST_API_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify(command) });
+  const json = await response.json();
+  if (!response.ok || json.error) fail("Project registry unavailable.", 503);
+  return json.result;
+}
+function derive(purpose, id) {
+  const key = Buffer.from(env.HERTZ_MINT_SEED, "base64");
+  if (key.length !== 32) fail("Mint service unavailable.", 503);
+  return Keypair.fromSeed(crypto.createHmac("sha256", key).update("Hertzline/v1/" + purpose + "/" + id).digest());
+}
+function buybackReserve() {
+  return PublicKey.createWithSeed(new PublicKey(identity.authority), "hertz-buyback-v1", SystemProgram.programId);
+}
+function requestId(value) {
+  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value)) fail("Invalid project request.");
+  return value;
+}
+async function reserve(kind, id) {
+  const namespace = kind + "/" + id;
+  const seed = crypto.createHash("sha256").update("Hertzline/project/" + namespace).digest("hex").slice(0,32);
+  const authority = new PublicKey(identity.authority);
+  const address = (await PublicKey.createWithSeed(authority, seed, SystemProgram.programId)).toBase58();
+  const record = JSON.stringify({ namespace, address, authority:authority.toBase58(), seed });
+  const key = "hz:wallet:" + namespace;
+  await redis("SET", key, record, "NX");
+  if (await redis("GET", key) !== record) fail("Custody identity changed. Allocation paused.", 503);
+  await redis("SET", "hz:address:" + address, namespace);
+  return new PublicKey(address);
+}
+async function rate(key, limit) {
+  const window = Math.floor(Date.now() / 3600000);
+  const n = await redis("EVAL", "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],7200) end; return n", 1, "hz:limit:" + key + ":" + window);
+  if (n > limit) fail("Request limit reached. Try again later.", 429);
+}
+async function pin(file, name) {
+  const form = new FormData();
+  form.append("network","public"); form.append("file", file, name);
+  const response = await fetch("https://uploads.pinata.cloud/v3/files", {method:"POST",headers:{Authorization:"Bearer " + env.PINATA_JWT},body:form});
+  if (!response.ok) fail("Metadata upload failed. Retry with the same project.", 503);
+  const cid = (await response.json()).data?.cid;
+  if (!cid || !/^[A-Za-z0-9]+$/.test(cid)) fail("Invalid content identifier.", 503);
+  return "https://ipfs.io/ipfs/" + cid;
+}
+function parseOwner(address) {
+  const owner = new PublicKey(address);
+  if (!PublicKey.isOnCurve(owner.toBytes())) fail("Invalid signing account.");
+  return owner;
+}
+function authorize(details, signature) {
+  const owner = parseOwner(details.owner);
+  if (!Number.isSafeInteger(details.time) || Math.abs(Date.now() - details.time) > 300000) fail("Authorization expired.");
+  const key = crypto.createPublicKey({key:Buffer.concat([Buffer.from("302a300506032b6570032100","hex"),owner.toBuffer()]),format:"der",type:"spki"});
+  const text = "Hertzline launch preparation\n" + JSON.stringify(details);
+  if (!crypto.verify(null,Buffer.from(text),key,Buffer.from(signature || "", "base64"))) fail("Invalid authorization.",403);
+  return owner;
+}
+function validate(details, image) {
+  const {name,symbol,description,firstBuy, mediaType, imageHash} = details;
+  if (typeof name !== "string" || !name.trim() || Buffer.byteLength(name)>32 || !/^[A-Za-z0-9]{1,10}$/.test(symbol)) fail("Check the name and ticker.");
+  if (typeof description !== "string" || description.length>500) fail("Description is too long.");
+  if (!/^\d{1,11}$/.test(firstBuy) || BigInt(firstBuy)>50000000000n) fail("First buy must be at most 50 SOL.");
+  for (const url of [details.website,details.twitter,details.telegram]) {
+    if (typeof url !== "string" || url.length>200 || (url && !/^https?:\/\//i.test(url))) fail("Check the optional links.");
+  }
+  if (!["image/png","image/jpeg","image/webp","image/gif"].includes(mediaType) || !image.length || image.length>4*1024*1024 ||
+      crypto.createHash("sha256").update(image).digest("hex") !== imageHash) fail("Invalid token image.");
+}
+async function build(req, rpc) {
+  const details = JSON.parse(Buffer.from(req.headers["x-hertz-details"] || "", "base64").toString());
+  const owner = authorize(details, req.headers["x-hertz-signature"]);
+  const id = owner.toBase58() + "/" + requestId(details.id);
+  const image = Buffer.isBuffer(req.body) ? req.body : await (async () => {
+    const chunks=[]; let size=0;
+    for await (const part of req) { size+=part.length; if(size>4194304)fail("Image is too large."); chunks.push(part); }
+    return Buffer.concat(chunks);
+  })();
+  validate(details, image);
+  const mintSigner = derive("mint", id);
+  const liquidity = await reserve("launch",id);
+  const burn = await buybackReserve();
+  const existing = await rpc.getMultipleAccountsInfo(ruleAddresses(mintSigner.publicKey), "confirmed");
+  if (existing.some(Boolean)) {
+    verifyMarket(existing,mintSigner.publicKey);
+    verifyLock(existing[2],mintSigner.publicKey,liquidity,burn);
+    return {confirmed:true,mint:mintSigner.publicKey.toBase58()};
+  }
+  await rate("build:"+owner.toBase58(), 12);
+  if (await rpc.getBalance(owner)<Number(BigInt(details.firstBuy))+5000) fail("Insufficient wallet balance.");
+  const { time, ...terms } = details;
+  const fingerprint = crypto.createHash("sha256").update(JSON.stringify(terms)).digest("hex");
+  const key = "hz:launch:"+id;
+  await redis("SET",key,fingerprint,"NX");
+  if (await redis("GET",key)!==fingerprint) fail("Launch settings changed. Start a new launch.");
+  let uri = await redis("GET",key+":uri");
+  if (!uri) {
+    const imageURI = await pin(new Blob([image],{type:details.mediaType}), "token-image");
+    const meta = { name:details.name,symbol:details.symbol,description:details.description,image:imageURI,
+      website:details.website,twitter:details.twitter,telegram:details.telegram };
+    uri = await pin(new Blob([JSON.stringify(meta)],{type:"application/json"}), "metadata.json");
+    await redis("SET",key+":uri",uri,"NX");
+    uri = await redis("GET",key+":uri");
+  }
+  const table = (await rpc.getAddressLookupTable(new PublicKey(env.HERTZ_LOOKUP_TABLE))).value;
+  if (!table || !table.isActive()) fail("Launch address table unavailable.",503);
+  await redis("SET","hz:mint:"+mintSigner.publicKey.toBase58(),JSON.stringify({namespace:"launch/"+id,address:liquidity.toBase58()}));
+  return prepare({rpc,mintSigner,payer:owner,lookupTable:table,name:details.name,symbol:details.symbol,
+    uri,liquidity,burn,firstBuy:details.firstBuy});
+}
+module.exports = async function handler(req,res) {
+  res.setHeader("Access-Control-Allow-Origin",allowedOrigin);
+  res.setHeader("Vary","Origin");
+  res.setHeader("Cache-Control","no-store");
+  res.setHeader("Access-Control-Allow-Methods","GET,POST,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers","Content-Type,X-Hertz-Details,X-Hertz-Signature");
+  if(req.method==="OPTIONS")return res.status(204).end();
+  try {
+    const action=req.query.action;
+    if (action==="reserve" && req.method==="GET") {
+      const rpc=new Connection(env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com","confirmed");
+      if (await rpc.getGenesisHash()!==chain) fail("Reserve data unavailable.",503);
+      const address=await buybackReserve();
+      if(address.toBase58()!==identity.buybackReserve) fail("Reserve identity mismatch.",503);
+      const {context,value}=await rpc.getBalanceAndContext(address,"confirmed");
+      res.setHeader("Cache-Control","public, s-maxage=20, stale-while-revalidate=40");
+      return res.json({address:address.toBase58(),lamports:String(value),slot:context.slot,
+        officialMint:env.HERTZ_MINT || null});
+    }
+    if (action==="info" && req.method==="GET") return res.json({open:!missing(), buybackReserve:identity.buybackReserve, buybackMint:env.HERTZ_MINT || null, buybackState:env.HERTZ_MINT ? "awaiting_verified_market" : "reserve_only"});
+    if (missing()) fail("Mainnet launch and project wallets are awaiting activation.",503);
+    if (req.headers.origin && req.headers.origin!==allowedOrigin) fail("Invalid origin.",403);
+    const rpc = new Connection(env.SOLANA_RPC_URL,"confirmed");
+    if (await rpc.getGenesisHash()!==chain) fail("Mainnet RPC unavailable.",503);
+    if (action==="wallet" && req.method==="POST") {
+      await rate("wallet:"+String(req.headers["x-vercel-forwarded-for"] || req.socket.remoteAddress),20);
+      const id=requestId(req.body?.id);
+      const address=await reserve("direct",id);
+      return res.json({address:address.toBase58()});
+    }
+    if (action==="direct-check" && req.method==="POST") {
+      const namespace="direct/"+requestId(req.body?.id);
+      const saved=await redis("GET","hz:wallet:"+namespace);
+      if (!saved) fail("Request a project wallet first.",404);
+      const {address}=JSON.parse(saved);
+      const mint=new PublicKey(req.body.mint);
+      const accounts=await rpc.getMultipleAccountsInfo(ruleAddresses(mint),"confirmed");
+      if (!accounts[2]) return res.json({locked:false});
+      verifyMarket(accounts,mint);
+      if (!accounts[2].owner.equals(PUMP_FEE_PROGRAM_ID)) fail("Unexpected fee program.");
+      const config=PUMP_SDK.decodeSharingConfig(accounts[2]);
+      if (!config.mint.equals(mint) || !config.adminRevoked || config.shareholders.length!==1 ||
+          config.shareholders[0].shareBps!==10000 || config.shareholders[0].address.toBase58()!==address) {
+        return res.json({locked:false});
+      }
+      await redis("SET","hz:direct-mint:"+address,mint.toBase58(),"NX");
+      if (await redis("GET","hz:direct-mint:"+address)!==mint.toBase58()) fail("This wallet already belongs to another project.",409);
+      return res.json({locked:true,mint:mint.toBase58()});
+    }
+    if (action==="build" && req.method==="POST") return res.json(await build(req,rpc));
+    if (action==="confirm" && req.method==="GET") {
+      const mint=new PublicKey(req.query.mint);
+      const record=await redis("GET","hz:mint:"+mint.toBase58());
+      if (!record) fail("Unknown launch.",404);
+      const infos=await rpc.getMultipleAccountsInfo(ruleAddresses(mint),"confirmed");
+      if (!infos[0]) return res.json({confirmed:false});
+      verifyMarket(infos,mint);
+      verifyLock(infos[2],mint,new PublicKey(JSON.parse(record).address),await buybackReserve());
+      return res.json({confirmed:true,mint:mint.toBase58()});
+    }
+    fail("Unknown request.",404);
+  } catch(error) {
+    return res.status(error.status || 503).json({error:error.status ? error.message : "Could not complete the launch request. No confirmation recorded."});
+  }
+};

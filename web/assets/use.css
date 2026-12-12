@@ -172,3 +172,7 @@
   html.leaving #veil { opacity: 1; visibility: visible; pointer-events: auto; animation: none; transition: opacity 0.16s ease-in-out; }
   @media (prefers-reduced-motion: reduce) { #veil { transition: none; } #veil rect { animation: none; } }
   #veil svg { fill: var(--heart, var(--fg)); }
+.steps .hm svg path { transform-box:fill-box; transform-origin:center; }
+@media (prefers-reduced-motion:no-preference) {
+  .steps .hm svg path { animation:veil-beat .9s cubic-bezier(.2,.7,.2,1) infinite; animation-delay:calc(var(--k) * 14ms); }
+}
