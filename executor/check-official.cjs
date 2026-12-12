@@ -37,6 +37,12 @@ async function check(){
       const planState=sellOrBurn?{...m,inventory:m.inventory+acquired}:m;
       if(sellOrBurn&&m.curve)planState.curve={...m.curve,realQuoteReserves:m.curve.realQuoteReserves.addn(9000000)};
       const order=await plan(planState,action,sellOrBurn?acquired/5n:6000000n);
+      if(action==="buy")assert.equal(BigInt(order.burnLedger),BigInt(order.tokenDelta)/2n);
+      if(action==="support"){
+        const gross=BigInt((await plan(m,"buy",6000000n)).tokenDelta);
+        assert.equal(BigInt(order.tokenDelta),gross-gross/2n);
+        assert.equal(order.burnLedger,"0");
+      }
       const keys=order.checks.map(c=>c.address);
       // Prime an unsigned fixture only in the simulated transaction; compare against the same setup.
       const prep=sellOrBurn?setup.instructions.slice(0,-1):[];

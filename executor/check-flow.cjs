@@ -48,10 +48,17 @@ async function check(){
   assert.equal(response(125600000n,2959000000n,null),null);
   // Cash crosses the reference ceiling mid-trade in either direction.
   assert.equal(response(105000000n,136000000n,incoming).amount,6818181n);
-  assert.equal(response(92000000n,144000000n,outgoing).amount,5200000n);
+  assert.equal(response(92000000n,144000000n,outgoing).amount,7172413n);
   // Uncapped cash preserves the ordinary self-financing allocation equation.
   assert.equal(response(66000000n,84000000n,incoming).amount,7500000n);
   assert.deepEqual(response(400000000n,2959000000n,incoming),{action:"return",amount:10000000n});
+
+  const strongSale={drained:true,displacement:3000000000n};
+  assert.equal(response(0n,2959000000n,strongSale).amount,196363636n);
+  assert.equal(response(0n,40000000n,strongSale).amount,12413793n);
+  assert.equal(response(0n,2959000000n,outgoing).amount,30000000n);
+  const shallow={...unit,depth:8000000000n,inventory:0n};
+  assert.equal(choose(shallow,2959000000n,0n,strongSale).amount,20000000n);
 
   const {usage,withinBudget}=require("./transactions.cjs");
   const full={count:12,used:120000000};
@@ -67,7 +74,7 @@ async function check(){
     const choice=choose(m,130000000n,0n,sig);
     assert.equal(choice?.action,action);
     const notional=buy ? choice.amount*m.effective/m.base : choice.amount;
-    assert(notional<=10000000n && notional>=5000000n);
+    assert(notional<=(buy?10000000n:30000000n) && notional>=5000000n);
     assert.equal(choose(m,130000000n,0n),null);
     assert.equal(signalFromSwap(tx,m,[{sourceSignature:"source"}],now),null);
     assert.equal(signalFromSwap(tx,m,[],now+90000),null);

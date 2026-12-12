@@ -10,7 +10,7 @@ function readReceipts() {
   if (!fs.existsSync(receipts)) return [];
   return fs.readFileSync(receipts,"utf8").trim().split("\n").filter(Boolean).map(line=>JSON.parse(line));
 }
-const officialSwapCapLamports=10000000;
+const officialBuyCapLamports=200000000, officialSellCapLamports=10000000;
 const inventoryActions=new Set(["official_buy","official_support","official_step","official_return","official_burn"]);
 function withinBudget(kind,budget,day) {
   if(!Number.isSafeInteger(budget)||budget<0)return false;
@@ -40,7 +40,9 @@ async function reconcile(rpc,approvedMint) {
 async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,owner=null,officialDebit=0,burnLedger="0",tokenDelta="0",guard,sourceSignature,sourceSignatures,checkSignal}) {
   if (fs.existsSync(pending)) throw Error("Outstanding transaction");
   const day=usage();
-  if (inventoryActions.has(kind) && kind!=="official_burn" && budget>officialSwapCapLamports)throw Error("Official swap exceeds order size");
+  const buying=kind==="official_buy" || kind==="official_support";
+  const selling=kind==="official_step" || kind==="official_return";
+  if ((buying && budget>officialBuyCapLamports) || (selling && budget>officialSellCapLamports))throw Error("Official swap exceeds order size");
   if (!withinBudget(kind,budget,day)) return "budget_limit";
   const payer=mm.publicKey;
   const lookupKeys=["Hyif6eWb8x88RVrvjPfabsgRYnwkVnyByEXTVTXbUcyP","A4yiwQvqAwKxfMqHQhJS8r5iB6yhWs2RsN7tiewjhCtH"];
@@ -60,8 +62,8 @@ async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,
     accounts:{encoding:"base64",addresses:addresses.map(a=>a.toBase58())}});
   if (value.err || !value.accounts || !before.value[0] || !value.accounts[0]) throw Error("Transaction simulation failed");
   // Fee sweeps may initialize program accounts. Bound every debit from the operator independently of project funds.
-  if(!Number.isSafeInteger(officialDebit)||officialDebit<0||officialDebit>officialSwapCapLamports||
-     (officialDebit&&(!["official_buy","official_support"].includes(kind)||officialDebit>budget)))throw Error("Invalid official treasury debit");
+  if(!Number.isSafeInteger(officialDebit)||officialDebit<0||officialDebit>officialBuyCapLamports||
+     (officialDebit&&(!buying||officialDebit>budget)))throw Error("Invalid official treasury debit");
   if (before.value[0].lamports-value.accounts[0].lamports>fee+3000000+officialDebit) throw Error("Fee payer debit exceeded");
   checks.forEach((c,i)=>{if (!c.ok(before.value[i+1],value.accounts[i+1])) throw Error("Simulated settlement mismatch");});
   if(guard&&!await guard())throw Error("Official mint changed");
@@ -74,4 +76,4 @@ async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,
   if (sent!==signature) throw Error("Unexpected transaction signature");
   return "submitted";
 }
-module.exports={submit,reconcile,usage,readReceipts,withinBudget,officialSwapCapLamports};
+module.exports={submit,reconcile,usage,readReceipts,withinBudget,officialBuyCapLamports,officialSellCapLamports};

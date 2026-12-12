@@ -4,9 +4,11 @@ const {NATIVE_MINT,TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID,unpackMint,getExtensio
   getAssociatedTokenAddressSync,createAssociatedTokenAccountIdempotentInstruction}=require("@solana/spl-token");
 const {PUMP_PROGRAM_ID,PUMP_SDK,OnlinePumpSdk,bondingCurvePda,getBuyTokenAmountFromSolAmount,getSellSolAmountFromTokenAmount}=require("@pump-fun/pump-sdk");
 const {OnlinePumpAmmSdk,PUMP_AMM_SDK,PUMP_AMM_PROGRAM_ID,canonicalPumpPoolPda,buyQuoteInput,sellBaseInput}=require("@pump-fun/pump-swap-sdk");
-const {submit,readReceipts,officialSwapCapLamports}=require("./transactions.cjs");
+const {submit,readReceipts,officialBuyCapLamports,officialSellCapLamports}=require("./transactions.cjs");
 const memo=new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
-const swapCap=BigInt(officialSwapCapLamports), burnCap=30000000n, keep=20000000n, referenceCash=120000000n, floor=5000000n;
+const buyCap=BigInt(officialBuyCapLamports), sellCap=BigInt(officialSellCapLamports);
+const burnDivisor=2n; // Half of each new purchase, rounded down in base units.
+const burnCap=30000000n, keep=20000000n, referenceCash=120000000n, floor=5000000n;
 const min=(...a)=>a.reduce((v,n)=>n<v?n:v);
 const big=v=>BigInt(v.toString());
 const bn=v=>new BN(v.toString());
@@ -64,12 +66,22 @@ function choose(m,cash,earmarked,signal){
   // Solve for the target inventory value after the swap at the observed price.
   // The reference cash can stay capped even as the actual wallet balance changes.
   const targetPercent=isReturn?50n:inventoryTarget;
-  // Round retained inventory up on sales so rounding cannot create a saleable excess.
-  const divide=(numerator,denominator)=>(numerator+(above?denominator-1n:0n))/denominator;
-  const targetValue=min(divide(referenceCash*targetPercent,100n-targetPercent),
-    divide((value+spendable)*targetPercent,100n));
-  const gap=below?targetValue-value:value-targetValue;
-  const size=min(gap,signal.displacement/10n,swapCap,depth/400n,below?available:swapCap);
+  let gap;
+  if(below){
+    // Only half of a gross purchase survives the burn. Solve both possible
+    // cash regimes and take the first point at which retained inventory reaches target.
+    const retained=burnDivisor-1n, complement=100n-targetPercent;
+    const fixedCashGap=(referenceCash*targetPercent-value*complement)*burnDivisor/(complement*retained);
+    const walletCashGap=(spendable*targetPercent-value*complement)*burnDivisor/(targetPercent*burnDivisor+complement*retained);
+    gap=min(fixedCashGap,walletCashGap,spendable);
+  }else{
+    // Round retained inventory up so rounding cannot create a saleable excess.
+    const ceil=(n,d)=>(n+d-1n)/d;
+    const targetValue=min(ceil(referenceCash*targetPercent,100n-targetPercent),
+      ceil((value+spendable)*targetPercent,100n));
+    gap=value-targetValue;
+  }
+  const size=min(gap,signal.displacement/10n,below?buyCap:sellCap,depth/400n);
   if(size<floor)return null;
   if(below)return {action:inventory>0n&&value*100n<total*15n?"support":"buy",amount:size};
   const free=inventory>earmarked?inventory-earmarked:0n;
@@ -95,8 +107,8 @@ async function plan(m,action,size){
     if(m.curve)instructions.push(createAssociatedTokenAccountIdempotentInstruction(user,ata,user,mint,tokenProgram),
       await PUMP_SDK.getBuyInstructionRaw({...curveIx,amount:q.base,solAmount:q.maxQuote}));
     else instructions.push(...await PUMP_AMM_SDK.buyInstructions(s,q.base,q.maxQuote));
-    if(action==="support")burn=tokenDelta/50n;
-    else accrued=tokenDelta/100n;
+    if(action==="support")burn=tokenDelta/burnDivisor;
+    else accrued=tokenDelta/burnDivisor;
   }else if(action==="step"||action==="return"){
     if(size>m.inventory)throw Error("Insufficient inventory");
     const curveOut=m.curve&&getSellSolAmountFromTokenAmount({...m.params,amount:bn(size)});
@@ -111,7 +123,8 @@ async function plan(m,action,size){
     checks.push({address:user,ok:(a,b)=>a&&b&&BigInt(b.lamports-a.lamports)+30000n>=big(q.minQuote)});
   }else if(action==="burn"){if(size>m.inventory)throw Error("Insufficient burn balance");burn=size;}
   else throw Error("Unknown official action");
-  if(!size||budget>(action==="burn"?burnCap:swapCap))throw Error("Order outside cap");
+  const orderCap=action==="burn"?burnCap:(action==="buy"||action==="support"?buyCap:sellCap);
+  if(!size||budget>orderCap)throw Error("Order outside cap");
   if(burn){
     instructions.push(createBurnCheckedInstruction(ata,mint,user,burn,token.decimals,[],tokenProgram));
     tokenDelta-=burn;
