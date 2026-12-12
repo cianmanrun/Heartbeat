@@ -14,7 +14,6 @@ set("feeU","SOL");
 set("volU","SOL");
 set("highUnit","%");
 set("lowUnit","M");
-set("fhT","$BEAT trades");
 set("reserveView","Chart preview");
 el("reserveView").onclick = () => { location.search = "?view=chart-preview"; };
 el("cv").setAttribute("aria-label","Heartbeat $BEAT market cap in USD");
