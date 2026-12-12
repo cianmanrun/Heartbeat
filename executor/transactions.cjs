@@ -12,12 +12,12 @@ function readReceipts() {
 }
 const inventoryActions=new Set(["official_buy","official_support","official_step","official_return","official_burn"]);
 function withinBudget(kind,budget,day) {
-  return Number.isSafeInteger(budget) && budget>=0 && day.used+budget<=120000000 &&
-    (inventoryActions.has(kind) || day.count<12);
+  if(!Number.isSafeInteger(budget)||budget<0)return false;
+  return inventoryActions.has(kind) || (day.count<12 && day.used+budget<=120000000);
 }
-function usage() {
-  const recent=readReceipts().filter(r=>r.time>Date.now()-86400000);
-  return {count:recent.length,used:recent.reduce((sum,r)=>sum+r.budget,0)};
+function usage(receipts=readReceipts(),now=Date.now()) {
+  const recent=receipts.filter(r=>r.time>now-86400000);
+  return {count:recent.length,used:recent.filter(r=>!inventoryActions.has(r.kind)).reduce((sum,r)=>sum+r.budget,0)};
 }
 async function reconcile(rpc,approvedMint) {
   if (!fs.existsSync(pending)) return null;

@@ -4,9 +4,9 @@ const {NATIVE_MINT,TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID,unpackMint,getExtensio
   getAssociatedTokenAddressSync,createAssociatedTokenAccountIdempotentInstruction}=require("@solana/spl-token");
 const {PUMP_PROGRAM_ID,PUMP_SDK,OnlinePumpSdk,bondingCurvePda,getBuyTokenAmountFromSolAmount,getSellSolAmountFromTokenAmount}=require("@pump-fun/pump-sdk");
 const {OnlinePumpAmmSdk,PUMP_AMM_SDK,PUMP_AMM_PROGRAM_ID,canonicalPumpPoolPda,buyQuoteInput,sellBaseInput}=require("@pump-fun/pump-swap-sdk");
-const {submit,readReceipts,usage}=require("./transactions.cjs");
+const {submit,readReceipts}=require("./transactions.cjs");
 const memo=new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
-const cap=30000000n, keep=20000000n, book=120000000n, floor=5000000n;
+const cap=30000000n, keep=20000000n, referenceCash=120000000n, floor=5000000n;
 const min=(...a)=>a.reduce((v,n)=>n<v?n:v);
 const big=v=>BigInt(v.toString());
 const bn=v=>new BN(v.toString());
@@ -44,14 +44,14 @@ async function market(rpc,mint,user){
   if(base<=0n||depth<=0n)throw Error("Empty market");
   return {s,token,mint,user,base,effective,depth,ata:s.userBaseTokenAccount,tokenProgram:mi.owner,inventory:amount(s.userBaseAccountInfo)};
 }
-function choose(m,cash,earmarked,signal,remaining=cap){
+function choose(m,cash,earmarked,signal){
   const {inventory,base,effective,depth}=m;
   const value=inventory*effective/base;
-  const available=min(book,cash>keep?cash-keep:0n);
+  const available=min(referenceCash,cash>keep?cash-keep:0n);
   const total=available+value;
   if(!total)return null;
   if(earmarked>0n&&inventory>=earmarked&&earmarked*effective/base>=100000n) {
-    const rawAmount=min(earmarked,min(cap,remaining)*base/effective);
+    const rawAmount=min(earmarked,cap*base/effective);
     if(rawAmount*effective/base>=100000n)return {action:"burn",amount:rawAmount};
   }
   if(!signal)return null;
@@ -59,7 +59,7 @@ function choose(m,cash,earmarked,signal,remaining=cap){
   const above=!signal.drained && value*100n>total*50n;
   if(!below&&!above)return null;
   const gap=below?total*45n/100n-value:value-total*50n/100n;
-  const size=min(gap,signal.displacement/10n,cap,remaining,depth/400n,below?available:cap);
+  const size=min(gap,signal.displacement/10n,cap,depth/400n,below?available:cap);
   if(size<floor)return null;
   if(below)return {action:inventory>0n&&value*100n<total*15n?"support":"buy",amount:size};
   const free=inventory>earmarked?inventory-earmarked:0n;
@@ -115,22 +115,18 @@ async function plan(m,action,size){
 }
 async function runOfficial(rpc,mm,mint,cash,guard){
   if(BigInt(cash)<=keep)return "waiting_fee_payer";
-  const day=usage();
-  const remaining=book-BigInt(day.used);
-  if(remaining<100000n)return "budget_limit";
   const m=await market(rpc,mint,mm.publicKey);if(!m)return "waiting_market";
   const history=readReceipts();
   const receipts=history.filter(r=>!r.failed&&r.mint===mint.toBase58()&&r.kind.startsWith("official_"));
   const accrued=receipts.reduce((sum,r)=>sum+BigInt(r.burnLedger||0),0n);
   const owned=receipts.reduce((sum,r)=>sum+BigInt(r.tokenDelta||0),0n);
   m.inventory=min(m.inventory,owned);
-  let choice=choose(m,BigInt(cash),accrued,null,remaining);
+  let choice=choose(m,BigInt(cash),accrued,null);
   let signal=null;
   const flow=require("./external-flow.cjs");
-  if(!choice && remaining<floor)return "budget_limit";
   if(!choice){
     signal=await flow.latestSignal(rpc,m,history);
-    choice=choose(m,BigInt(cash),accrued,signal,remaining);
+    choice=choose(m,BigInt(cash),accrued,signal);
   }
   if(!choice)return "idle";
   const order=await plan(m,choice.action,choice.amount);
