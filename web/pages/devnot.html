@@ -7,6 +7,17 @@
 <link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/assets/fonts/geist-mono.woff2" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/use.css"><link rel="stylesheet" href="/assets/shared.css">
+<style>
+  .comparison {grid-column:1 / -1;}
+  .comparison h2 {margin:0 0 18px;}
+  .comparison table {width:100%;border-collapse:collapse;table-layout:fixed;font:inherit;line-height:1.5;}
+  .comparison th,.comparison td {text-align:left;vertical-align:top;padding:14px 12px;border-top:1px solid var(--hair);overflow-wrap:break-word;}
+  .comparison th:first-child,.comparison td:first-child {padding-left:0;width:42%;}
+  .comparison th:last-child,.comparison td:last-child {padding-right:0;}
+  .comparison th {color:var(--muted);font:500 13px var(--mono);}
+  .comparison td strong {display:block;margin-bottom:3px;}
+  @media(max-width:560px){.comparison th,.comparison td {padding:10px 6px;}.comparison table {font-size:14px;}}
+</style>
 <script defer src="/assets/navigation.js"></script>
 </head><body>
 <!--header-->
@@ -15,25 +26,45 @@
     <h1>Devnot</h1>
     <p class="sub">We built Hertzline as an independent upgrade to Heartbeat. It started with a question we kept coming back to while watching $BEAT trade. After the creator fees have been spent and the chart goes quiet, what does the next trader get?</p>
   </div>
-  <article class="ways" aria-label="Developer note for December 12, 2026">
+  <article class="ways" aria-label="Developer note on Heartbeat and Hertzline">
+    <section class="way comparison">
+      <h2 id="comparison-title">Where Heartbeat left us with questions</h2>
+      <table aria-labelledby="comparison-title">
+        <thead><tr><th scope="col">Heartbeat limitation</th><th scope="col">How Hertzline addresses it</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Volume tells you little about exit liquidity.</strong> A wallet can buy and sell back. Both legs count toward volume.</td>
+            <td>Launches created on Hertzline route 80% of creator fees to the project's liquidity wallet and 20% to the HERTZ buyback reserve. After graduation, a funded wallet can deposit into its SOL-paired PumpSwap pool. The deposit signature and the LP tokens show what actually reached the pool.</td>
+          </tr>
+          <tr>
+            <td><strong>A one-second cadence says little about trade size.</strong> The same SOL order can have a much larger price impact in a shallow market.</td>
+            <td>Our official wallet sizes each swap against its inventory gap and caps it at the smaller of 0.03 SOL or 0.25% of the market's measured SOL depth. If the resulting order falls below 0.005 SOL, the wallet skips it.</td>
+          </tr>
+          <tr>
+            <td><strong>Two sell labels, one on-chain direction.</strong> A sale labeled Step and a sale labeled Return both send tokens to a pool. Their receipts alone leave the trigger ambiguous.</td>
+            <td>We publish the trigger. Above 60% inventory share the official wallet can sell toward 50%. A sale starting above 75% is a Return. Hertzline records the action and mint in a transaction memo so readers can check the label against the signed swap.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
     <section class="way">
       <div class="wh"><span class="n" aria-hidden="true">1</span><h2>Reading the trades behind the beat</h2></div>
       <p>Heartbeat gave each coin a dedicated wallet and used creator fees to keep it trading. You could watch the wallet work, one beat at a time. We liked that enough to open the transactions behind the labels.</p>
-      <p>Our reverse engineering started there. We matched the actions on the public chart to Solana signatures, then followed the SOL, token transfers and burn instructions. One $BEAT trade labeled <strong>Support</strong> spent about 3.13 SOL to buy 210,108 BEAT. In that same transaction, 3,292 BEAT were burned. Seeing those two amounts side by side changed how we read that single mark on the chart.</p>
-      <p class="note"><a href="https://solscan.io/tx/nkNrHnpb8yXndrnAyqcGUh79LJ2zo8ycqw5T3iJrmPgiLx5wZQKD3QdezpUMWE4xo4zQ5CosrTSqLqJpj1gij6e">Inspect the Support transaction on Solscan</a></p>
-      <p>We also traced examples of <strong>Step</strong> and <strong>Return</strong>. Both were sales. The receipts tell us which asset left the wallet and how much came back. The exact inventory threshold that triggered either sale is still an open question. The thresholds in Hertzline are our own engineering choices.</p>
+      <p>We started with a chart label, followed its transaction signature and fetched the finalized transaction with Solana's <code>getTransaction</code>. To attribute a trade, we checked the signer, the mint and the pool. We then read the swap and its inner token transfers. A wallet's net SOL change can also include creator-fee distributions and network fees, so using that change as the swap amount would mix several cash flows.</p>
+      <p>Take the <strong>Support</strong> mark at slot <code>480631200</code>. The transaction includes fee distribution, a PumpSwap buy and an SPL Token <code>BurnChecked</code> instruction. The buy delivered 210,108.426472 BEAT. The burn names the same mint and specifies 3,291,656,705 base units. At six decimals that is 3,291.656705 BEAT, or about <strong>1.57% of this purchase</strong>. One receipt establishes that ratio for one trade. Estimating a persistent burn rule would take repeated observations across different wallet balances.</p>
+      <p class="note"><a href="https://solscan.io/tx/nkNrHnpb8yXndrnAyqcGUh79LJ2zo8ycqw5T3iJrmPgiLx5wZQKD3QdezpUMWE4xo4zQ5CosrTSqLqJpj1gij6e">Inspect the buy and burn in one signature</a></p>
+      <p><strong>Step</strong> sold 699.417728 BEAT in our sample. The <strong>Return</strong> example sold 557,371.535558 MM on a different mint, from a different signer. Both show tokens entering the pool and wrapped SOL coming out. Comparing the two sale sizes cannot establish a common inventory threshold. To test that hypothesis, we would need the same wallet's inventory and spendable SOL immediately before a series of labeled sales.</p>
       <p class="note"><a href="https://solscan.io/tx/61jqpNoamFBVxo7Ed6LeHQQAQnwmGy7WtEJ5puRh3eyQ1kc4m56wcmdXZ4LvCDjQWRmtYKa2GYZ3v6KUmJHGdT7n">Step receipt</a> &middot; <a href="https://solscan.io/tx/4uNkUkC1UJK1iFLecvKaHJFZHEhbbNGTWE1rVoJkK16yLKRPHwm57pwzaCFBsscWd4V5ZzsEfFog8pjf8guEW572">Return receipt</a> &middot; <a href="https://hrtbt.fun/use">Heartbeat's original design</a></p>
     </section>
     <section class="way">
       <div class="wh"><span class="n" aria-hidden="true">2</span><h2>What we changed in Hertzline</h2></div>
-      <p>The limitation we ran into was simple. A wallet can buy and then sell. Both trades add to reported volume, and both cost fees. That volume alone tells a holder very little about the price they could get if they wanted to sell.</p>
-      <p>For launches created through Hertzline, 80% of creator fees go to the project's liquidity wallet and 20% go to a separate HERTZ buyback reserve. The project wallet can accumulate SOL while the coin is on its bonding curve. Once it has enough funds and a supported SOL-paired PumpSwap pool, the executor can buy tokens and deposit both sides in one transaction. The project wallet holds the resulting LP tokens.</p>
-      <p>For the official HERTZ wallet, we let inventory and market depth decide the trade size. A thin market gets a smaller order. If that order is too small or the daily budget is spent, the wallet skips it. A quiet chart is an acceptable outcome.</p>
+      <p>For our own wallet we wanted a decision we could reproduce from a snapshot. We value its tracked token inventory in SOL at the current reserve ratio, then divide that value by inventory value plus available SOL. The cash calculation leaves 0.02 SOL for costs. This inventory share is the input to the Step and Return rules above.</p>
+      <p>For a project creator, a different question matters. Fees can reach the liquidity wallet while the token is still on its bonding curve. At that point the SOL is waiting. After graduation the executor can buy tokens and deposit both sides in one transaction. We count the deposit once it finalizes, and the project wallet receives the LP tokens.</p>
       <p>The first thing we want to measure is what a deposit buys a holder. We'd like to show the quote for the same size sale immediately before and after a deposit, alongside its receipt. That comparison is still ahead of us. Today you can inspect finalized execution receipts on Create and read the wallet limits in Docs.</p>
       <p class="note"><a href="/create/#executionState">View execution receipts</a> &middot; <a href="/docs/">Read the wallet rules</a></p>
     </section>
   </article>
-  <div class="foot"><time datetime="2026-12-12">December 12, 2026</time> <a href="/create/">Create</a> <a href="/devnot/">Devnot</a> <a href="/docs/">Docs</a></div>
+  <div class="foot"><time datetime="2026-12-13">Updated December 13, 2026</time> <a href="/create/">Create</a> <a href="/devnot/">Devnot</a> <a href="/docs/">Docs</a></div>
 </main>
 
 </body></html>
