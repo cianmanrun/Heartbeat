@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Create | Hertzline</title><meta name="description" content="Prepare a new project or review the requirements for an existing pool.">
+<title>Create | Hertzline</title><meta name="description" content="Prepare your token details and first buy with Hertzline before launching on pump.fun.">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">
 <link rel="preload" as="font" href="/assets/fonts/geist.woff2" type="font/woff2" crossorigin>
@@ -10,11 +10,11 @@
 <script defer src="/assets/navigation.js"></script>
 </head><body>
 <!--header-->
-<main class="use"><div class="hero"><h1>Two ways to use Hertzline</h1><p class="sub">Build market depth with creator fees from a SOL-paired token.</p></div><div class="ways"><section class="way"><div class="wh"><span class="n" aria-hidden="true">1</span><h2>Prepare a new project</h2><p class="lead">Preview the token details and first buy before launch.</p></div><form id="lf">
+<main class="use"><div class="hero"><h1>Two ways to use Hertzline</h1><p class="sub">Build market depth with creator fees from a SOL-paired token.</p></div><div class="ways"><section class="way"><div class="wh"><span class="n" aria-hidden="true">1</span><h2>Prepare your launch</h2><p class="lead">Set your token details, then launch on pump.fun.</p></div><form id="lf">
       <div class="fa">
       <label class="pic" id="pic">
         <span class="box" id="picBox"></span>
-        <span><b id="picName">Image</b><span class="k">png, jpg, gif or webp, up to 4 MB. Choose an image.</span></span>
+        <span><b id="picName">Image</b><span class="k">png, jpg, gif or webp, up to 4 MB. Choose, drop or paste.</span></span>
         <input id="fImg" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
       </label>
       <div class="row">
@@ -28,7 +28,9 @@
         <label class="f"><span class="k">Telegram<i>optional</i></span><input id="fTg" maxlength="200" inputmode="url" autocomplete="off" placeholder="https://t.me/…"></label>
       </div>
 
-      <div class="f"><span class="k">Pair</span><span>SOL</span></div>
+      <div class="f" id="pairF"><span class="k">Pair<i>Search by token or mint</i></span>
+        <button id="pairBtn" type="button" class="pick" aria-controls="pairDrop" aria-expanded="false"><b>SOL</b><span>Solana</span><em>&#9662;</em></button>
+        <div id="pairDrop" class="drop" hidden><input id="pairQ" aria-label="Search quote tokens" placeholder="Search by name, ticker or mint" autocomplete="off" spellcheck="false"><div class="pairs" id="pairList"></div><p class="note" id="pairNote" role="status"></p></div></div>
       <div class="f" id="buyF">
         <span class="k">First buy</span>
         <div class="chips" id="buys" role="group" aria-label="First buy">
@@ -41,11 +43,24 @@
       <div class="fb">
       <div class="pv">
         <div class="pvh"><span class="pvi" id="pvImg"><img src="/assets/hertzline.png" width="24" height="24" alt=""></span><span class="pvt"><b id="pvName"></b><span id="pvSym"></span></span><span class="pvp" id="sPair"></span></div>
+        <div class="split" aria-hidden="true"><i style="background:var(--hair)"></i></div>
+        <div class="splitk"><span>Creator fees</span><span style="color:var(--muted)">Allocation pending</span></div>
         <dl class="sum"><dt>First buy</dt><dd id="sBuy"></dd></dl>
       </div>
-      <div class="act"><button class="btn" type="submit">Review setup</button></div>
+      <p class="note">Download your draft, then enter these details on pump.fun. Connect your wallet and review the transaction there.</p>
+      <div class="act"><button class="btn" type="submit">Save launch draft</button><a class="txt" href="https://pump.fun/create" target="_blank" rel="noopener noreferrer">Open pump.fun &#8599;</a></div>
       <p class="st" id="st" role="status" aria-live="polite"></p>
       </div>
-    </form></section><section class="way"><div class="wh"><span class="n" aria-hidden="true">2</span><h2>Connect an existing market</h2><p class="lead">Initial eligibility for SOL-paired markets.</p></div><ol class="steps"><li><span>Identify the Solana mint and its graduated PumpSwap pool.</span></li><li><span>Check the creator-fee recipient and whether its allocation is already locked.</span></li><li><span>Review reserve permissions and LP ownership before committing any fees.</span></li><li><span>Verified markets will appear in Coins when indexing opens.</span></li></ol><div class="act"><a class="btn" href="/docs/">Read the docs</a></div></section></div><div class="foot"><a href="/use/">Create</a> <a href="/devnot/">Devnot</a> <a href="/docs/">Docs</a></div></main>
-<script defer src="/assets/setup.js"></script>
+    </form></section><section class="way"><div class="wh"><span class="n" aria-hidden="true">2</span><h2>Launch yourself</h2><p class="lead">Start with your own pump.fun coin.</p></div>
+    <ol class="steps">
+      <li><span>Open pump.fun and create your coin, or choose one you already launched.</span></li>
+      <li><span>Copy its Solana mint address from the coin page.</span></li>
+      <li><span>Check the quote asset and the creator-fee recipient on pump.fun.</span></li>
+      <li class="beat"><i class="hm" aria-hidden="true"><img src="/assets/hertzline.png" width="20" alt=""></i><span>Keep the mint and pool details for Hertzline registration.</span></li>
+    </ol>
+    <p class="note">Hertzline's initial liquidity design covers SOL-paired pools. Project wallet provisioning and fee registration are pending.</p>
+    <div class="act"><button id="findCoin" type="button" class="btn" aria-expanded="false" aria-controls="coinLookup">Look up your coin</button></div>
+    <form class="proj" id="coinLookup" hidden><label class="f"><span class="k">Token mint</span><input id="lookupMint" placeholder="Solana mint address" spellcheck="false" autocomplete="off" required></label><button class="btn q" type="submit">View on pump.fun &#8599;</button></form>
+    </section></div><div class="foot"><a href="https://x.com/hertzlinechart" target="_blank" rel="noopener noreferrer">X</a><a class="pw" href="/docs/">Hertzline <b>Docs</b></a></div></main>
+<script defer src="/assets/setup.js?v=create3"></script>
 </body></html>
