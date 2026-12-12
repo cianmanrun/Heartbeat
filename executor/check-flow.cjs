@@ -69,12 +69,16 @@ async function check(){
 
   // Run the actual flow parser and decision together for a 2 SOL net sale into a 20 SOL pool.
   const sol=1_000_000_000n;
+  const budget=900_000_000n;
   const externalSale=fixture(false,"outside",22n*sol,20n*sol,2n*sol);
   const verifiedSale=signalFromSwap(externalSale.tx,externalSale.m,[],now);
   const pool={...externalSale.m,inventory:0n};
   const decide=(m,cash,signal,available=true)=>choose(m,cash,0n,signal,{},available);
-  assert.deepEqual(decide(pool,2n*sol,verifiedSale),{action:"buy",amount:sol});
-  assert.deepEqual(decide({...pool,inventory:10000000n},2n*sol,verifiedSale),{action:"support",amount:sol});
+  assert.deepEqual(decide(pool,2n*sol,verifiedSale),{action:"buy",amount:budget});
+  assert.deepEqual(decide({...pool,inventory:10000000n},2n*sol,verifiedSale),{action:"support",amount:budget});
+  // At zero inventory these balances put the post-burn 45% gap either side of 0.9 SOL.
+  assert.equal(decide(pool,1_470_000_000n,verifiedSale).amount,budget);
+  assert.equal(decide(pool,1_469_999_999n,verifiedSale).amount,50000000n);
   assert.equal(decide(pool,2n*sol,null),null);
   assert.equal(decide(pool,2n*sol,{...verifiedSale,drained:false}),null);
   assert.equal(decide(pool,2n*sol,verifiedSale,false).amount,50000000n);
@@ -83,12 +87,12 @@ async function check(){
   assert.equal(decide(pool,sol,verifiedSale).amount,50000000n);
   assert.equal(decide({...pool,inventory:500000000n},2n*sol,verifiedSale).amount,50000000n);
   const hertzMint="BdUyeYPWcSBSu2ikqtn8MmaNBNjWEbe6mjnUw5FGpump";
-  const receipt={mint:hertzMint,kind:"official_buy",budget:Number(sol),failed:false};
+  const receipt={mint:hertzMint,kind:"official_buy",budget:Number(budget),failed:false};
   assert.equal(singleBuyAvailable(hertzMint,[]),true);
   assert.equal(singleBuyAvailable("other",[]),false);
-  for(const change of [{failed:true},{kind:"official_burn"},{mint:"other"},{budget:Number(sol)-1}])
+  for(const change of [{failed:true},{kind:"official_burn"},{mint:"other"},{budget:Number(budget)-1}])
     assert.equal(singleBuyAvailable(hertzMint,[{...receipt,...change}]),true);
-  for(const change of [{},{kind:"official_support"},{failed:undefined}])
+  for(const change of [{},{kind:"official_support"},{failed:undefined},{budget:Number(sol)}])
     assert.equal(singleBuyAvailable(hertzMint,[{...receipt,...change}]),false);
 
   const {usage,withinBudget}=require("./transactions.cjs");

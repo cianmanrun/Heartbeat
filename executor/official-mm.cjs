@@ -8,7 +8,8 @@ const {submit,readReceipts,officialBuyCapLamports,officialSellCapLamports}=requi
 const memo=new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 const buyCap=BigInt(officialBuyCapLamports), sellCap=BigInt(officialSellCapLamports);
 const singleBuyMint="BdUyeYPWcSBSu2ikqtn8MmaNBNjWEbe6mjnUw5FGpump";
-const singleBuyBudget=1_000_000_000n;
+const singleBuyBudget=900_000_000n;
+const singleBuyMinNetSale=2_000_000_000n, singleBuyMinDepth=20_000_000_000n;
 const burnDivisor=2n; // Half of each new purchase, rounded down in base units.
 const burnCap=30000000n, keep=20000000n, floor=5000000n;
 const min=(...a)=>a.reduce((v,n)=>n<v?n:v);
@@ -77,9 +78,9 @@ function choose(m,cash,earmarked,signal,report={},singleBuy=false){
   const gap=below
     ? min(spendable,deficit*burnDivisor/(100n*(burnDivisor-1n)+targetPercent))
     : -deficit/100n;
-  // A full-size purchase absorbs at most half the verified net sale and 5% of SOL depth.
+  // The net-sale and depth requirements are independent of the single-purchase budget.
   const fullSizeBuy=singleBuy && below && gap>=singleBuyBudget && buyCap>=singleBuyBudget &&
-    signal.displacement>=2n*singleBuyBudget && depth>=20n*singleBuyBudget;
+    signal.displacement>=singleBuyMinNetSale && depth>=singleBuyMinDepth;
   const size=fullSizeBuy?singleBuyBudget:min(gap,signal.displacement/10n,below?buyCap:sellCap,depth/400n);
   if(size<floor){report.reason=gap<floor?"Inventory adjustment below minimum size":"External flow or pool depth limits size";return null;}
   if(below)return {action:inventory>0n&&value*100n<total*15n?"support":"buy",amount:size};
