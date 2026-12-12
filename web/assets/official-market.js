@@ -177,7 +177,7 @@ export function start(mint,initial){
           const r=await fetch(api+"?action="+action+"&mint="+mint,{cache:"no-store",signal:AbortSignal.any([abort.signal,AbortSignal.timeout(15000)])});
           if(!r.ok)throw Error();
           const data=await r.json();if(abort.signal.aborted||data.mint!==mint)return;
-          accept(data);
+          accept(data);if(action==="official-metrics")walletDetails(metrics,true);
         }
       }catch{
         if(!abort.signal.aborted&&action==="official-tape"){el("marketStatus").textContent="Reconnecting";el("marketStatus").hidden=false;}

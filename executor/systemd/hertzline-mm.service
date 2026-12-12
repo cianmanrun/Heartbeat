@@ -8,6 +8,8 @@ Type=oneshot
 User=hertzline
 WorkingDirectory=/opt/hertzline/executor
 LoadCredentialEncrypted=signer:/etc/credstore.encrypted/hertzline-signer
+Environment=NODE_PATH=/opt/hertzline/executor/node_modules
+ExecStartPre=/usr/bin/test -s /opt/hertzline/executor/state/receipts.ndjson
 ExecStart=/usr/bin/flock -n /opt/hertzline/executor/state/service.lock /bin/sh -ec 'exec /usr/bin/node run.cjs < "$$CREDENTIALS_DIRECTORY/signer"'
 NoNewPrivileges=true
 PrivateTmp=true

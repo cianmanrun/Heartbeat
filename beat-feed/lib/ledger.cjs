@@ -88,10 +88,12 @@ async function project(req,res,redis){
   const [balance,earned,rawStatus]=await Promise.all([connection.getBalance(new PublicKey(lpAddress),"finalized"),
     require("./official-market.cjs").indexedFees(redis,mint).catch(()=>null),redis("GET","hz:executor:latest")]);
   const job=JSON.parse(rawStatus||"null");
+  const phase=job?.projects?.[id];
+  const waitReason=phase==="budget_limit"?(job?.budget?.count>=12?"Rolling project and reserve transaction allowance reached":"Order exceeds available rolling project and reserve amount"):null;
   const offset=Number(req.query.offset||0);
   if(!Number.isSafeInteger(offset)||offset<0)return res.status(400).end();
   const history=records.map((r,i)=>stored[i]?JSON.parse(stored[i]):{...r,indexing:true}).reverse();
-  return res.json({mint:id,lpAddress,projectState:job?.projects?.[id]||null,projectsCheckedAt:job?.projectsCheckedAt||null,asOf:Date.now(),from:records[0]?.time||null,earned,balance,
+  return res.json({mint:id,lpAddress,projectState:phase||null,waitReason,projectsCheckedAt:job?.projectsCheckedAt||null,asOf:Date.now(),from:records[0]?.time||null,earned,balance,
     totals:{...totals,poolSOL:String(totals.poolSOL),poolTokens:String(totals.poolTokens)},
     indexed:rows.length,count:records.length,rows:history.slice(offset,offset+24),next:offset+24<history.length?offset+24:null});
 }
