@@ -149,6 +149,7 @@ module.exports = async function handler(req,res) {
   if(req.method==="OPTIONS")return res.status(204).end();
   try {
     const action=req.query.action;
+    if (action==="execution" || action==="operator") return await require("../lib/operations.cjs")(req,res,redis);
     if (action==="media" && req.method==="GET") {
       if (!/^[a-zA-Z0-9_-]{43}$/.test(req.query.id)) fail("Invalid content identifier.");
       const key = "hz:public-media:" + req.query.id;

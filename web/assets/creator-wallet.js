@@ -235,3 +235,26 @@ request("reserve").then(data => {
   byId("reserveState").textContent = "Reserve balance: " + sol + " SOL. " +
     (data.officialMint ? "Burn receipts pending verification." : "Verified HERTZ burns: 0. Official mint pending.");
 }).catch(() => { byId("reserveState").textContent="Reserve balance unavailable. View the reserve address on Solscan."; });
+
+async function showExecution() {
+  const panel=byId("executionState");
+  try {
+    const {latest,fresh}=await request("execution");
+    if(!latest) {panel.textContent="Waiting for the first mainnet scan.";return;}
+    const labels={idle:"Waiting for an eligible launch.", waiting_fees:"Waiting for project fees.",
+      waiting_market:"Waiting for an eligible PumpSwap pool.",waiting_fee_payer:"Waiting for network fee funding.",
+      waiting_confirmation:"Awaiting onchain confirmation.",review_required:"Execution needs review.",
+      submitted:"Transaction submitted.",checked:"Mainnet checks completed."};
+    const time=new Date(latest.checkedAt).toLocaleString();
+    panel.textContent=(fresh?"Last mainnet check: ":"Last recorded check (updates delayed): ")+time+". "+
+      latest.verified+" verified "+(latest.verified===1?"launch. ":"launches. ")+(labels[latest.projectsState] || "");
+    for(const receipt of latest.receipts || []) {
+      const link=document.createElement("a");
+      link.href="https://solscan.io/tx/"+receipt.signature;link.target="_blank";link.rel="noopener noreferrer";
+      link.textContent=({fee_distribution:"Fee distribution",fee_split:"Fee split",liquidity:"Liquidity deposit",buyback_burn:"Buyback and burn"})[receipt.kind];
+      panel.append(" · ",link);
+    }
+  } catch {panel.textContent="Mainnet execution status is currently unavailable.";}
+}
+showExecution();
+setInterval(()=>{if(!document.hidden)showExecution();},60000);

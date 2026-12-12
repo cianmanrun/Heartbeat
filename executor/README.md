@@ -1,0 +1,13 @@
+# Hertzline mainnet executor
+
+The Windows task `Hertzline Mainnet Executor` runs every five minutes under the Windows account that owns the DPAPI-protected MM signing key. It requires an online, logged-in session. The Pages site and the registry do not hold this key. The public status endpoint is `/api/creator?action=execution` on the market-feed service. A check older than fifteen minutes is marked stale.
+
+The worker verifies the mint, SOL bonding curve, fee program, revoked fee admin, recipients and percentages on mainnet. For site launches the protocol distributes 80% to project liquidity and 20% to the reserve. A verified self-launch first receives 100% at the dedicated fee address. The local worker then moves the two portions together, with the liquidity portion sent to a separate project address. It can distribute protocol fees from 0.005 SOL and settle direct wallet balances from 0.01 SOL.
+
+Liquidity execution requires at least 0.02 SOL in the project's liquidity budget and a supported canonical SOL PumpSwap pool. The buy and deposit share one transaction. A mint-specific wallet controlled by the local operator holds the resulting LP tokens and allowances for account rent. HERTZ purchases use only the designated reserve. The local service copy of `web/market.json` and the launch service's `HERTZ_MINT` must both specify the same official mint. A purchased amount is burned in the same transaction.
+
+The worker starts signing when the MM fee payer has at least 0.005 SOL. A simulation must verify the fee payer debit, the source balance and the expected settlement. The configured slippage allowance is 0.5%, each buy quote is capped at 0.25% of the smaller real/effective quote reserve, and each funding transfer or direct split is capped at 0.03 SOL. A rolling 24-hour limit allows 12 transactions and at most 0.12 SOL in such transfers or splits. Network fees and program account rent are accounted for separately. The MM debit is capped at the network fee plus 0.003 SOL per transaction.
+
+The operator saves signed bytes before broadcast and checks the signature until finalization. An expired transaction with an unknown outcome requires review of its saved signature. Keep the service's `state` directory across upgrades. It contains pending transactions and receipts. The public status shows recent successful finalized signatures.
+
+For a read-only integration check, install the locked dependencies with `npm ci --ignore-scripts` in this directory and run `node check-pool.cjs`. The check simulates both pool operations against a public mainnet fixture and validates the LP balance and mint supply changes. It never broadcasts a transaction or loads the operator key.

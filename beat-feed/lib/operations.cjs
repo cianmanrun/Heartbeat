@@ -1,0 +1,48 @@
+const crypto = require("node:crypto");
+const { PublicKey } = require("@solana/web3.js");
+const identity = require("../authority.json");
+
+const key = crypto.createPublicKey({ format: "der", type: "spki",
+  key: Buffer.concat([Buffer.from("302a300506032b6570032100","hex"), new PublicKey(identity.authority).toBuffer()]) });
+const states = ["waiting_fees","waiting_market","waiting_fee_payer","waiting_confirmation","review_required","awaiting_mint","checked","submitted","idle"];
+module.exports = async function operations(req, res, redis) {
+  if (req.query.action === "execution" && req.method === "GET") {
+    const latest = JSON.parse(await redis("GET","hz:executor:latest") || "null");
+    return res.json({ latest, fresh: !!latest && Date.now()-latest.checkedAt < 900000 });
+  }
+  const body = req.body;
+  if (req.method !== "POST" || !body || !Number.isSafeInteger(body.time) || Math.abs(Date.now()-body.time)>90000 ||
+      !crypto.verify(null,Buffer.from("Hertzline executor v1\n"+JSON.stringify(body)),key,Buffer.from(req.headers["x-hertz-signature"] || "","base64"))) {
+    return res.status(403).json({error:"Operator signature required."});
+  }
+  if (body.op === "status") {
+    if (!states.includes(body.buyback) || !states.includes(body.projectsState) ||
+        ![body.registered,body.verified,body.errors].every(n=>Number.isSafeInteger(n)&&n>=0) ||
+        ![body.mmLamports,body.reserveLamports].every(n=>/^\d{1,20}$/.test(n))) return res.status(400).end();
+    const status = {checkedAt:Date.now(), registered:body.registered,verified:body.verified,errors:body.errors,
+      projectsState:body.projectsState,buyback:body.buyback,mmLamports:body.mmLamports,reserveLamports:body.reserveLamports};
+    const receipts=body.receipts || [];
+    if (!Array.isArray(receipts) || receipts.length>5 || !receipts.every(r=>r &&
+        ["fee_distribution","fee_split","liquidity","buyback_burn"].includes(r.kind) &&
+        /^[1-9A-HJ-NP-Za-km-z]{80,88}$/.test(r.signature) && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(r.mint) &&
+        Number.isSafeInteger(r.slot) && r.slot>0)) return res.status(400).end();
+    status.receipts=receipts.map(({signature,kind,mint,slot})=>({signature,kind,mint,slot}));
+    await redis("SET","hz:executor:latest",JSON.stringify(status));
+    return res.json({ok:true});
+  }
+  const prefix = { launch:"hz:mint:", direct:"hz:direct-mint:" }[body.kind];
+  if (body.op!=="registry" || typeof prefix!=="string" || !/^\d{1,20}$/.test(body.cursor)) return res.status(400).end();
+  const [cursor, keys] = await redis("SCAN",body.cursor,"MATCH",prefix+"*","COUNT",100);
+  const values = keys.length ? await redis("MGET",...keys) : [];
+  const records = [];
+  for (const [i,key] of keys.entries()) {
+    if (!values[i]) continue;
+    const site = body.kind==="launch" ? JSON.parse(values[i]) : null;
+    const address = site ? site.address : key.slice(prefix.length);
+    const ns = site ? site.namespace : await redis("GET","hz:address:"+address);
+    const wallet = JSON.parse(await redis("GET","hz:wallet:"+ns) || "null");
+    if (!wallet || wallet.address!==address || wallet.authority!==identity.authority) throw Error("Registry mismatch");
+    records.push({kind:body.kind,mint:site ? key.slice(prefix.length) : values[i],address,seed:wallet.seed});
+  }
+  return res.json({cursor:String(cursor),records});
+};
