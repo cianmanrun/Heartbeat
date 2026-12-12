@@ -3,7 +3,7 @@ function Ht(e, t) {
   return n >= -1e3 && n <= 3e3 ? e : t * 1e3;
 }
 let heartbeat = false;
-const eventNames = ["Trader", "Heartbeat step", "Heartbeat support", "Heartbeat return", "Heartbeat buy", "Heartbeat burn"];
+const eventNames = ["Trader", "Hertzline step", "Hertzline support", "Hertzline return", "Hertzline buy", "Hertzline burn"];
 var c = (e) => document.getElementById(e),
   Ee = 1,
   Le = "SOL",
