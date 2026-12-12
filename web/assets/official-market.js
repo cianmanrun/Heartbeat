@@ -6,7 +6,7 @@ function value(id,n,digits){
   el(id+"I").textContent=whole;el(id+"F").textContent=frac?"."+frac:"";
 }
 const actionTypes={buy:4,support:2,step:1,return:3,burn:5};
-export function start(mint){
+export function start(mint,initial){
   const abort=new AbortController(), timers=new Set();
   let coin,metrics,tape,known=new Map(),ordered=[],usd=null,reset=true;
   document.body.classList.add("beat-feed");el("beatStat").classList.remove("wait");
@@ -80,9 +80,15 @@ export function start(mint){
     }
     tick();
   }
+  if(initial?.mint===mint&&initial.metrics?.coin?.mint===mint&&initial.tape?.mint===mint){
+    metrics=initial.metrics;coin=metrics.coin;tape=initial.tape;usd=tape.usd;
+    renderStats();renderRows();
+    if(!tape.trades.length)el("chartMessage").querySelector("strong").textContent="Waiting for the first confirmed swap";
+  }
   refresh("official-tape",1800,data=>{
     tape=data;if(!coin&&data.coin)coin=data.coin;if(data.usd>0)usd=data.usd;
     if(coin)el("fhT").textContent="$"+coin.symbol+" trades";
+    if(!ordered.length&&!tape.trades.length)el("chartMessage").querySelector("strong").textContent="Waiting for the first confirmed swap";
     el("marketStatus").textContent=data.delayed?"Reconnecting":"";el("marketStatus").hidden=!data.delayed;
     renderStats();renderRows();
   });

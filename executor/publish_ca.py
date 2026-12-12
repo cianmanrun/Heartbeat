@@ -3,6 +3,7 @@ import base64
 import json
 import os
 import sys
+import subprocess
 import time
 from pathlib import Path
 import requests
@@ -29,7 +30,7 @@ def main():
     signature = signer.sign_message(b"Hertzline executor v1\n"+wire)
     del signer
     result = session.post(api+"?action=operator",headers={"Content-Type":"application/json",
-        "x-hertz-signature":base64.b64encode(bytes(signature)).decode()},data=wire,timeout=25)
+        "x-hertz-signature":base64.b64encode(bytes(signature)).decode()},data=wire,timeout=55)
     if not result.ok:
         raise SystemExit(f"Publication failed ({result.status_code}): "+result.text[:180])
     if result.json() != {"officialMint":mint,"revision":revision+1}:
@@ -39,6 +40,12 @@ def main():
         tmp=path.with_suffix(".new")
         tmp.write_text(json.dumps({"officialMint":mint}),encoding="utf-8")
         os.replace(tmp,path)
+    if mint and len(sys.argv)==3:
+        command = Path(os.environ["SystemRoot"])/"System32/schtasks.exe"
+        run = subprocess.run([str(command), "/Run", "/TN", "Hertzline Mainnet Executor"],
+                             capture_output=True, timeout=12, creationflags=subprocess.CREATE_NO_WINDOW)
+        if run.returncode:
+            raise SystemExit("CA published and MM authorized. Immediate scan request failed; scheduled checks remain active.")
     print(result.text)
 if __name__ == "__main__":
     main()

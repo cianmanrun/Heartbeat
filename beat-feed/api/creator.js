@@ -151,7 +151,7 @@ module.exports = async function handler(req,res) {
   try {
     const action=req.query.action;
     if(action==="official-ca" && req.method==="GET"){
-      const config=await require("../lib/official.cjs").read(redis);
+      const config=await require("../lib/official.cjs").forDisplay(redis,req.query.seen);
       res.setHeader("Cache-Control","public, max-age=0, must-revalidate");
       res.setHeader("Vercel-CDN-Cache-Control","public, s-maxage=1, must-revalidate");
       return res.json(config);

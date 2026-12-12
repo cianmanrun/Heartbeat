@@ -20,7 +20,7 @@ async function refresh(){
   if(!active||document.hidden||inflight)return;
   inflight=true;
   try{
-    const response=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(4000)});
+    const response=await fetch(endpoint+(current?"&seen="+current.revision:""),{cache:"no-store",signal:AbortSignal.timeout(4000)});
     if(response.ok)apply(await response.json());
   }catch{}finally{inflight=false;if(active&&!document.hidden)timer=setTimeout(refresh,500);}
 }

@@ -29,17 +29,19 @@ async function tape(rpc,redis,mint){
     }
     const quoted=j.trades.find(t=>t.quote?.id===native&&Number(t.quotePriceUsd)>0);
     if(quoted)usd=Number(quoted.quotePriceUsd);
+    if(!byKey.size)throw Error("Awaiting indexed swaps");
   }catch(err){
-    if(cache)return {...cache,delayed:true};
+    if(cache?.trades?.length)return {...cache,delayed:true};
     // Cold-start fallback reads verified market swaps from Solana.
     const info=await rpc.getAccountInfo(canonicalPumpPoolPda(mint));
     const sigs=await rpc.getSignaturesForAddress(new PublicKey(info?pool:curve),{limit:14},"confirmed");
-    await Promise.allSettled(sigs.filter(s=>!s.err).map(async s=>{
+    const decoded=await Promise.allSettled(sigs.filter(s=>!s.err).map(async s=>{
       const tx=await rpc.getParsedTransaction(s.signature,{maxSupportedTransactionVersion:0});
+      if(!tx)throw Error("Unconfirmed swap data");
       parseTrades(tx,id,pool).forEach((t,i)=>byKey.set(s.signature+"/"+i,{key:s.signature+"/"+i,time:t.time,
         slot:s.slot,index:0,event:i,hash:t.signature,wallet:t.wallet,buy:t.buy,rawTokens:t.rawTokens,sol:t.sol,operator:t.operator,action:t.action}));
     }));
-    if(!byKey.size)throw err;
+    if(!byKey.size&&decoded.some(r=>r.status==="rejected"))throw err;
   }
   const data={mint:id,trades:[...byKey.values()].sort(sortTrades).slice(0,360),usd,checkedAt:Date.now()};
   if(byKey.size)await redis("SET",key,JSON.stringify(data),"EX",86400);
@@ -125,17 +127,27 @@ module.exports=async function market(req,res,redis){
     const c=stored&&JSON.parse(stored);
     return res.json({...data,coin:c?{mint:id,symbol:c.symbol,supply:c.supply,decimals:c.decimals}:null});
   }
+  return res.json(await metrics(rpc,redis,mint));
+};
+async function metrics(rpc,redis,mint){
+  const id=mint.toString();
   const [,indexed,mm,status]=await Promise.all([
     require("./coins.cjs").observe(rpc,redis,mint,true),indexedFees(redis,mint),history(rpc,redis,mint,"mm"),
     redis("GET","hz:executor:latest")]);
-  const coin=JSON.parse(await redis("GET","hz:official:market:"+id)||"null");if(!coin)return res.status(503).json({error:"Waiting for market"});
+  const coin=JSON.parse(await redis("GET","hz:official:market:"+id)||"null");if(!coin)throw Error("Waiting for market");
   let fees=indexed;
   if(fees===null){
     const [a,b]=await Promise.all(["curve","pool"].map(kind=>history(rpc,redis,mint,kind)));
     if(a.complete&&b.complete)fees=String(BigInt(a.sum)+BigInt(b.sum));
   }
   const job=JSON.parse(status||"null");
-  return res.json({mint:id,coin,fees,
+  return {mint:id,coin,fees,
     feesScope:fees!==null?"lifetime":"indexing",volume:mm.complete?mm.sum:null,actions:mm.actions,
-    mmState:job?.officialMint===id&&Date.now()-job.checkedAt<900000?job.officialState:null});
+    mmState:job?.officialMint===id&&Date.now()-job.checkedAt<900000?job.officialState:null};
+}
+module.exports.initialSnapshot=async function initialSnapshot(rpc,redis,mint){
+  const [trades,stats]=await Promise.all([tape(rpc,redis,mint),metrics(rpc,redis,mint)]);
+  const {symbol,supply,initialSupply,decimals,mint:id}=stats.coin;
+  return {mint:id,at:Date.now(),metrics:{...stats,coin:{mint:id,symbol,supply,initialSupply,decimals}},
+    tape:{mint:id,trades:trades.trades.slice(0,32),usd:trades.usd,delayed:!!trades.delayed}};
 };
