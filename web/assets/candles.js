@@ -312,6 +312,7 @@ function Qt() {
   ((Je = window.devicePixelRatio || 1),
     (ne = M.clientWidth),
     (j = M.clientHeight),
+    (Xt = ne < 500 ? 90 : 108),
     (M.width = Math.round(ne * Je)),
     (M.height = Math.round(j * Je)));
 }
@@ -492,6 +493,66 @@ function drawPriceArea(first, last, xAt, yAt, baseline) {
   }
   i.restore();
 }
+function axisValue(value, step) {
+  let divisor = 1, suffix = "";
+  if (heartbeat && value >= 1e6) { divisor = 1e6; suffix = "M"; }
+  else if (heartbeat && value >= 1e3) { divisor = 1e3; suffix = "K"; }
+  const precision = Math.max(0, Math.ceil(-Math.log10(step / divisor) - 1e-9));
+  const number = precision > 9 ? value.toExponential(3) : (value / divisor).toFixed(precision);
+  return (heartbeat || Ye === "USD" ? "$" : "") + number + suffix;
+}
+
+function drawValueScale(right, top, bottom, yAt, latestY, crossY) {
+  const high = de * Ee, low = ke * Ee;
+  const height = yAt(ke) - yAt(de);
+  if (!(height > 0 && high > low)) return;
+  const target = (high - low) * Math.max(33, (bottom - top) / 5) / height;
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const step = [1, 2, 5, 10].find(factor => factor * magnitude >= target) * magnitude;
+  if (!(step > 0 && Number.isFinite(step))) return;
+  const maxValue = high + (yAt(de) - top) * (high - low) / height;
+  const minValue = Math.max(0, low - (bottom - yAt(ke)) * (high - low) / height);
+  i.save();
+  i.font = A.axisFont;
+  i.textAlign = "right";
+  i.textBaseline = "middle";
+  i.fillStyle = A.muted;
+  i.fillText(heartbeat ? "MCAP / USD" : "PRICE / " + Ye, ne - 6, top - 11);
+  const first = Math.ceil(minValue / step);
+  const count = Math.min(12, Math.floor(maxValue / step) - first + 1);
+  for (let index = 0; index < count; index++) {
+    const value = (first + index) * step;
+    const y = Math.round(yAt(value / Ee)) + 0.5;
+    if (Math.abs(y - latestY) < 15 || Math.abs(y - crossY) < 14) continue;
+    i.strokeStyle = A.hair;
+    i.lineWidth = 1;
+    i.beginPath();
+    i.moveTo(0, y);
+    i.lineTo(right, y);
+    i.stroke();
+    i.fillText(axisValue(value, step), ne - 6, y, ne - right - 10);
+  }
+  i.restore();
+}
+
+function drawLatestValue(right, y, value) {
+  i.save();
+  i.beginPath();
+  i.strokeStyle = A.muted;
+  i.lineWidth = 1;
+  i.setLineDash([3, 5]);
+  i.moveTo(0, Math.round(y) + 0.5);
+  i.lineTo(right, Math.round(y) + 0.5);
+  i.stroke();
+  i.fillStyle = A.fg;
+  i.fillRect(right, Math.round(y) - 9, ne - right - 2, 19);
+  i.textBaseline = "middle";
+  i.textAlign = "center";
+  i.font = A.axisFont;
+  i.fillStyle = A.bg;
+  i.fillText("Last " + ot(value), (right + ne - 2) / 2, y + 1, ne - right - 9);
+  i.restore();
+}
 function Ln(e, t) {
   if ((i.setTransform(Je, 0, 0, Je, 0, 0), i.clearRect(0, 0, ne, j), !f))
     return;
@@ -522,11 +583,11 @@ function Ln(e, t) {
             : ((x += (w - x) * (1 - Math.exp(-e / 85))),
               Math.abs(w - x) < 0.002 && (x = w))));
   let r = (s) => n - (x - s) * u - u / 2,
-    a = Math.min(f - 1, Math.ceil(x + (ne - n) / u)),
+    a = Math.min(f - 1, Math.ceil(x + 0.5)),
     d = Math.max(0, Math.floor(x - n / u) - 1),
-    B = Math.max(100, Math.min(190, Math.round(j * 0.22))),
+    B = Math.max(28, Math.min(190, Math.round(j * 0.22))),
     ae = 24,
-    T = 34,
+    T = Math.min(34, Math.round(j * 0.09)),
     Ue = j - ae - B - 32,
     O = 1 / 0,
     R = -1 / 0,
@@ -570,6 +631,15 @@ function Ln(e, t) {
     Ct = j - 24,
     ve = -1,
     at = !!m && m.moved;
+  const latestVisible = r(f - 1) >= 0 && r(f - 1) <= n;
+  const latestY = latestVisible ? be(G) : NaN;
+  const crossY = oe >= 0 && !at && Fe > ae && Fe < ae + Ue ? Fe : NaN;
+  // Draw the grid first so the price curve stays above it.
+  drawValueScale(n, ae + 12, ae + Ue - 6, be, latestY, crossY);
+  i.save();
+  i.beginPath();
+  i.rect(0, 0, n, j);
+  i.clip();
   if (L >= 0) {
     let s = zt(L);
     s >= d && s <= a && (ve = s);
@@ -594,12 +664,10 @@ function Ln(e, t) {
     }
   const pointY = index => be(index === f - 1 ? G : K[index]);
   drawPriceArea(d, a, r, pointY, ae + Ue);
+  i.restore();
   renderEvents(d, a, r, B);
-  ((i.font = A.labelFont),
-    (i.textBaseline = "middle"),
-    a === f - 1 &&
-      ((i.fillStyle = A.fg),
-      i.fillText(ot(G * Ee), Math.min(ne - 54, r(f - 1) + u / 2 + 10), be(G))));
+  if (latestVisible && !(Math.abs(crossY - latestY) < 18)) drawLatestValue(n, latestY, G * Ee);
+  i.textBaseline = "middle";
   {
     ((i.font = A.axisFont), (i.fillStyle = A.faint), (i.textAlign = "center"));
     let s = (150 / u) * E,

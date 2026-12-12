@@ -90,3 +90,7 @@ body[data-preview] #cv { top:90px; height:calc(100% - 90px); }
   .dashboard .legend { flex-wrap:wrap; gap:6px 14px; }
   .dashboard .legend span:nth-child(n+4):not([hidden]) { display:inline-flex; }
 }
+
+@media (max-width:680px) {
+  .dashboard[data-preview] .main { grid-template-rows:minmax(400px,1fr) 168px; }
+}
