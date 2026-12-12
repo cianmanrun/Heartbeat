@@ -47,7 +47,8 @@ async function market(rpc,mint,user){
 function choose(m,cash,earmarked,signal){
   const {inventory,base,effective,depth}=m;
   const value=inventory*effective/base;
-  const available=min(referenceCash,cash>keep?cash-keep:0n);
+  const spendable=cash>keep?cash-keep:0n;
+  const available=min(referenceCash,spendable);
   const total=available+value;
   if(!total)return null;
   if(earmarked>0n&&inventory>=earmarked&&earmarked*effective/base>=100000n) {
@@ -58,7 +59,12 @@ function choose(m,cash,earmarked,signal){
   const below=signal.drained && value*100n<total*45n;
   const above=!signal.drained && value*100n>total*50n;
   if(!below&&!above)return null;
-  const gap=below?total*45n/100n-value:value-total*50n/100n;
+  // Solve for the target inventory value after the swap at the observed price.
+  // The reference cash can stay capped even as the actual wallet balance changes.
+  const targetPercent=below?45n:50n;
+  const targetValue=min(referenceCash*targetPercent/(100n-targetPercent),
+    (value+spendable)*targetPercent/100n);
+  const gap=below?targetValue-value:value-targetValue;
   const size=min(gap,signal.displacement/10n,swapCap,depth/400n,below?available:swapCap);
   if(size<floor)return null;
   if(below)return {action:inventory>0n&&value*100n<total*15n?"support":"buy",amount:size};

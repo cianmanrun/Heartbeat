@@ -28,6 +28,26 @@ function fixture(buy,user="outside",startQuote=before,startBase=before,move=size
   return {m,tx};
 }
 async function check(){
+  const unit={base:100000000000n,effective:100000000000n,depth:100000000000n};
+  const incoming={drained:false,displacement:300000000n};
+  const outgoing={drained:true,displacement:300000000n};
+  function response(value,cash,signal){
+    return choose({...unit,inventory:value},cash,0n,signal);
+  }
+  // With fixed reference cash, selling 0.0056 SOL leaves 0.12 SOL
+  // of inventory against 0.12 SOL of reference cash: exactly 50%.
+  assert.deepEqual(response(125600000n,2959000000n,incoming),{action:"step",amount:5600000n});
+  assert.equal(response(124999999n,2959000000n,incoming),null);
+  assert.equal(response(87000000n,2959000000n,incoming),null);
+  assert.equal(response(125600000n,2959000000n,outgoing),null);
+  assert.equal(response(125600000n,2959000000n,null),null);
+  // Cash crosses the reference ceiling mid-trade in either direction.
+  assert.equal(response(127000000n,136000000n,incoming).amount,7000000n);
+  assert.equal(response(92000000n,144000000n,outgoing).amount,5200000n);
+  // Uncapped cash preserves the ordinary self-financing allocation equation.
+  assert.equal(response(78000000n,84000000n,incoming).amount,7000000n);
+  assert.deepEqual(response(400000000n,2959000000n,incoming),{action:"return",amount:10000000n});
+
   const {usage,withinBudget}=require("./transactions.cjs");
   const full={count:12,used:120000000};
   for(const kind of ["official_buy","official_support","official_step","official_return","official_burn"])
