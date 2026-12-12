@@ -99,3 +99,5 @@ body[data-preview] #cv { top:90px; height:calc(100% - 90px); }
 @media (max-width:680px) {
   .dashboard[data-preview] .main { grid-template-rows:minmax(400px,1fr) 168px; }
 }
+.wallet-mark {width:21px;height:13px;object-fit:contain;align-self:center;flex:none;vertical-align:middle;}
+.proj .wallet-mark {margin-right:7px;}

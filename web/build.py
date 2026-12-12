@@ -15,6 +15,8 @@ out = args.output
 out.mkdir(parents=True, exist_ok=True)
 shutil.copytree(root / "assets", out / "assets", dirs_exist_ok=True)
 waveform = (root / "waveform.html").read_text("utf8").strip()
+(out / "assets" / "wallet-mark.svg").write_text(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 794 401" fill="white">' + waveform + '</svg>', encoding="utf8")
 header = (root / "header.html").read_text("utf8").replace("<!--waveform-->", waveform)
 mint = json.loads((root / "market.json").read_text("utf8"))["officialMint"]
 if mint is not None:

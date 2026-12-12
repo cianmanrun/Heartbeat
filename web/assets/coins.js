@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const api="https://hertzline-market-feed.vercel.app/api/creator?action=coins";
 const params=new URLSearchParams(location.search);
-const mint=params.get("mint");
+
 const tiles=$("tiles"),status=$("directoryStatus");
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:3});
 const when=t=>new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
@@ -10,11 +10,6 @@ function el(tag,cls,value) {
   if(cls)n.className=cls;
   if(value!=null)n.textContent=value;
   return n;
-}
-function link(text,href) {
-  const a=el("a","",text);a.href=href;
-  if(href.startsWith("https:")){a.target="_blank";a.rel="noopener noreferrer";}
-  return a;
 }
 function area(row) {
   const wrap=el("div","tc"), pts=Array.isArray(row.points)?row.points.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)):[], canvas=el("canvas");
@@ -53,49 +48,36 @@ function area(row) {
   return wrap;
 }
 const resize=new ResizeObserver(entries=>entries.forEach(e=>e.target.redraw?.()));
-function card(row,detail) {
-  const a=el(detail?"article":"a","tile"+(detail?" expanded":""));
-  if(!detail)a.href="?mint="+encodeURIComponent(row.mint);
-  const top=el("div","th");
-  if(row.image && /^https:\/\/(?:hertzline-market-feed\.vercel\.app\/m\/|ipfs\.io\/ipfs\/)/.test(row.image)) {
-    const img=el("img","coinmark");img.alt="";img.src=row.image;img.onerror=()=>img.hidden=true;top.append(img);
-  }
+function card(row) {
+  const a=el("a","tile");
+  a.href="../c/?mint="+encodeURIComponent(row.mint);
+  const top=el("div","th"), mark=el("img","wallet-mark");
+  mark.alt="";mark.src=new URL("./wallet-mark.svg",import.meta.url);top.append(mark);
   top.append(el("b","",row.name),el("i","","$"+row.symbol),el("span","cap",Number.isFinite(row.cap)?fmt.format(row.cap)+" SOL":"—"));
   const plot=area(row), info=el("div","tx");
   const capLabel=el("span","cap-label","Implied cap");
   top.querySelector(".cap").prepend(capLabel);
   info.append(el("span","",row.venue),el("span","",fmt.format(row.walletSol)+" SOL in project wallet"));
   a.append(top,plot,info);
-  if(detail){
-    if(Array.isArray(row.points)&&row.points.length>1){
-      const times=el("div","chart-times");times.append(el("span","",when(row.points[0][0])),el("span","",when(row.points.at(-1)[0])));plot.after(times);
-    }
-    const dl=el("dl","coin-info");
-    const add=(label,value)=>{dl.append(el("dt","",label));const dd=el("dd");dd.append(value);dl.append(dd);};
-    add("Mint",link(row.mint,"https://solscan.io/token/"+row.mint));add("Launch route",row.route);
-    add("Project wallet",link(row.wallet,"https://solscan.io/account/"+row.wallet));add("Wallet balance",fmt.format(row.walletSol)+" SOL");
-    add("Last observation",new Date(row.observedAt).toLocaleString());a.append(dl,link("Trade on pump.fun ↗","https://pump.fun/coin/"+row.mint));
-  }
   return a;
 }
 let rows=[],ready=false,last="",error=false;
 $("q").value=params.get("q")||"";
 function render(){
   const q=$("q").value.toLowerCase().trim(),sort=$("by").value;
-  const visible=rows.filter(r=>mint?r.mint===mint:[r.name,r.symbol,r.mint].some(s=>s.toLowerCase().includes(q)));
+  const visible=rows.filter(r=>[r.name,r.symbol,r.mint].some(s=>s.toLowerCase().includes(q)));
   visible.sort((a,b)=>(sort==="cap"?(b.cap??-1)-(a.cap??-1):sort==="wallet"?b.walletSol-a.walletSol:0)||b.listedAt-a.listedAt||a.mint.localeCompare(b.mint));
   $("count").textContent=ready?(q?visible.length+" of "+rows.length:rows.length)+" "+(rows.length===1?"coin":"coins"):"";
   status.hidden=!error&&ready&&visible.length>0;
   status.textContent=error?(ready?"Showing the last loaded launches. Retrying…":"Launch records are unavailable. Retrying…"):
-    !ready?"Loading launches…":mint?"Launch not found.":q?"No matching coins.":"No verified launches yet.";
+    !ready?"Loading launches…":q?"No matching coins.":"No verified launches yet.";
   const key=JSON.stringify(visible);
   if(key===last)return; last=key;resize.disconnect();
   const active=document.activeElement?.getAttribute("href");
-  tiles.replaceChildren(...visible.map(row=>card(row,!!mint)));
+  tiles.replaceChildren(...visible.map(card));
   tiles.querySelectorAll(".tc").forEach(n=>resize.observe(n));
   if(active)Array.from(tiles.querySelectorAll("a")).find(a=>a.getAttribute("href")===active)?.focus({preventScroll:true});
 }
-if(mint){$("filters").hidden=true;$("filters").after(link("← All coins",location.pathname));tiles.classList.add("single");}
 let loading=false;
 async function refresh(){
   if(loading)return;loading=true;
@@ -111,5 +93,5 @@ async function refresh(){
     rows=[...result.values()];ready=true;error=false;
   }catch{error=true;}finally{loading=false;render();}
 }
-if(!mint){$("q").addEventListener("input",render);$("by").addEventListener("change",render);}
+$("q").addEventListener("input",render);$("by").addEventListener("change",render);
 refresh();setInterval(()=>{if(!document.hidden)refresh();},20000);

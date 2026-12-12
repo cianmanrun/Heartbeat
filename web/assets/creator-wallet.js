@@ -135,7 +135,7 @@ function receipt(mint) {
   link.href = "https://pump.fun/coin/" + mint; link.target = "_blank"; link.rel="noopener noreferrer";
   link.textContent = "View coin on pump.fun";
   const directory=document.createElement("a");
-  directory.href=new URL("../coins/?mint="+encodeURIComponent(mint),location.href).href;
+  directory.href=new URL("../c/?mint="+encodeURIComponent(mint),location.href).href;
   directory.textContent="View on Hertzline";
   status.replaceChildren("Launch and creator-fee lock confirmed. ",directory," · ",link);
 }
@@ -193,6 +193,7 @@ function renderProjects() {
     section.className="proj";
     const label=document.createElement("div");
     label.className="k";label.textContent="Project " + (index+1) + " fee wallet";
+    const mark=document.createElement("img");mark.className="wallet-mark";mark.alt="";mark.src=new URL("./wallet-mark.svg",import.meta.url);label.prepend(mark);
     const copy=document.createElement("button");
     copy.type="button";copy.className="addr";copy.textContent=address;copy.title="Copy address";
     copy.onclick=async()=>{try{await navigator.clipboard.writeText(address);byId("directStatus").textContent="Address copied.";}catch{byId("directStatus").textContent="Copy the address shown below.";}};

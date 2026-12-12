@@ -49,6 +49,7 @@ async function observe(rpc,redis,mint) {
   }
   const cap=base>0n&&quote>0n?Number(quote*token.supply/base)/1e9:null;
   const row={mint:id,name:String(meta.name||fields.name||id.slice(0,8)).slice(0,64),symbol:String(meta.symbol||fields.symbol||"").slice(0,16),
+    supply:token.supply.toString(),initialSupply:curve.tokenTotalSupply.toString(),decimals:token.decimals,
     image:fields.image||null,wallet:record.address,route:site?"Hertzline launch":"Verified self-launch",venue,cap,walletSol:(value[3]?.lamports||0)/1e9,slot:context.slot};
   // Serialize concurrent observations in Redis. Keep the original listing date and measured data only.
   const lua=`local old=redis.call('GET',KEYS[1])

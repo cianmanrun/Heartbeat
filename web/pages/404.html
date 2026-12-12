@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+const coinPath=location.pathname.match(/^(.*\/c\/)([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/);
+if(coinPath)location.replace(coinPath[1]+"?mint="+coinPath[2]);
+</script>
 <title>Market unavailable &middot; Hertzline</title><meta name="description" content="Return to the Hertzline market directory.">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="icon" type="image/png" href="/assets/hertzline.png"><link rel="apple-touch-icon" href="/assets/hertzline.png">

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coin market · Hertzline</title><meta name="theme-color" content="#0a0a0b">
+<link rel="icon" href="/assets/hertzline-header.png">
+<link rel="stylesheet" href="/assets/index.css"><link rel="stylesheet" href="/assets/shared.css"><link rel="stylesheet" href="/assets/coin-terminal.css">
+<script defer src="/assets/navigation.js"></script><script type="module" src="/assets/coin-terminal.js"></script>
+</head><body class="dashboard coin-terminal">
+<!--header-->
+<section class="stats" aria-label="Market statistics">
+<div class="stat"><div class="k">Creator fees</div><div class="v"><span id="fees">—</span><span class="u">SOL</span></div><div class="s">Recent swaps</div></div>
+<div class="stat"><div class="k">Volume by Hertzline</div><div class="v"><span id="volume">—</span><span class="u">SOL</span></div><div class="s">Recent swaps</div></div>
+<div class="stat burn"><div class="k">Burned</div><div class="v"><span class="i" id="burn">—</span><span class="u">%</span></div><div class="s" id="burnedTokens">Since creation</div></div>
+<div class="stat sup"><div class="k">Total supply</div><div class="v"><span id="supply">—</span><span class="u">M</span></div><div class="s" id="symbol"></div></div>
+<div class="stat beat"><div class="k">Project wallet</div><div class="v"><span id="balance">—</span><span class="u">SOL</span></div><div class="s" id="venue"></div></div>
+</section>
+<div class="main"><section class="chart" aria-label="Implied market cap in SOL">
+<div id="tf" class="tf" role="group" aria-label="Chart interval"></div>
+<canvas id="cv" role="img" aria-label="Market cap area chart in SOL"></canvas>
+<div id="chartMessage" class="chart-empty" role="status"><strong>Loading market…</strong></div>
+</section><aside class="feed" aria-label="Recent trades"><div class="fh"><span class="ttl" id="feedTitle">Trades</span><span id="feedScope" title="Swaps decoded from the latest 16 successful market transactions">Recent</span></div><div class="fl" id="tradeList"></div></aside></div>
+<footer class="foot"><div class="legend"><button id="only" aria-pressed="false"><img class="wallet-mark" src="/assets/wallet-mark.svg" alt="">Hertzline only</button><span class="buy">Buy</span><span class="sell">Sell</span></div>
+<div class="coin-links"><a id="wallet" hidden target="_blank" rel="noopener noreferrer"><img class="wallet-mark" src="/assets/wallet-mark.svg" alt="">Project wallet <span id="shortWallet"></span></a><a id="trade" hidden target="_blank" rel="noopener noreferrer">Trade on pump.fun ↗</a><a href="/coins/">Coins</a></div></footer>
+</body></html>

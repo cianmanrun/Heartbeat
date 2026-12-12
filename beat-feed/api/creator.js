@@ -150,6 +150,7 @@ module.exports = async function handler(req,res) {
   if(req.method==="OPTIONS")return res.status(204).end();
   try {
     const action=req.query.action;
+    if(action==="terminal" && req.method==="GET") return await require("../lib/terminal.cjs")(req,res,redis);
     if (action==="coins" && req.method==="GET") return await require("../lib/coins.cjs").list(req,res,redis);
     if (action==="execution" || action==="operator") return await require("../lib/operations.cjs")(req,res,redis);
     if (action==="media" && req.method==="GET") {
