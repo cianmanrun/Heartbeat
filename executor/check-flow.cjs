@@ -4,7 +4,7 @@ const bs58=require("bs58").default;
 const {PUMP_AMM_PROGRAM_ID,pumpAmmJson}=require("@pump-fun/pump-swap-sdk");
 const {NATIVE_MINT,TOKEN_PROGRAM_ID}=require("@solana/spl-token");
 const {netSignal,stillCurrent}=require("./external-flow.cjs");
-const {choose}=require("./official-mm.cjs");
+const {choose,singleBuyAvailable}=require("./official-mm.cjs");
 const identity=require("../beat-feed/authority.json");
 const before=20000000000n, size=300000000n, now=1700000000000;
 function signalFromSwap(tx,m,receipts,when){ return netSignal([tx],m,receipts,when); }
@@ -66,6 +66,30 @@ async function check(){
   assert.equal(response(0n,2959000000n,outgoing).amount,30000000n);
   const shallow={...unit,depth:8000000000n,inventory:0n};
   assert.equal(choose(shallow,2959000000n,0n,strongSale).amount,20000000n);
+
+  // Run the actual flow parser and decision together for a 2 SOL net sale into a 20 SOL pool.
+  const sol=1_000_000_000n;
+  const externalSale=fixture(false,"outside",22n*sol,20n*sol,2n*sol);
+  const verifiedSale=signalFromSwap(externalSale.tx,externalSale.m,[],now);
+  const pool={...externalSale.m,inventory:0n};
+  const decide=(m,cash,signal,available=true)=>choose(m,cash,0n,signal,{},available);
+  assert.deepEqual(decide(pool,2n*sol,verifiedSale),{action:"buy",amount:sol});
+  assert.deepEqual(decide({...pool,inventory:10000000n},2n*sol,verifiedSale),{action:"support",amount:sol});
+  assert.equal(decide(pool,2n*sol,null),null);
+  assert.equal(decide(pool,2n*sol,{...verifiedSale,drained:false}),null);
+  assert.equal(decide(pool,2n*sol,verifiedSale,false).amount,50000000n);
+  assert.equal(decide(pool,2n*sol,{...verifiedSale,displacement:2n*sol-1n}).amount,50000000n);
+  assert.equal(decide({...pool,depth:20n*sol-1n},2n*sol,verifiedSale).amount,49999999n);
+  assert.equal(decide(pool,sol,verifiedSale).amount,50000000n);
+  assert.equal(decide({...pool,inventory:500000000n},2n*sol,verifiedSale).amount,50000000n);
+  const hertzMint="BdUyeYPWcSBSu2ikqtn8MmaNBNjWEbe6mjnUw5FGpump";
+  const receipt={mint:hertzMint,kind:"official_buy",budget:Number(sol),failed:false};
+  assert.equal(singleBuyAvailable(hertzMint,[]),true);
+  assert.equal(singleBuyAvailable("other",[]),false);
+  for(const change of [{failed:true},{kind:"official_burn"},{mint:"other"},{budget:Number(sol)-1}])
+    assert.equal(singleBuyAvailable(hertzMint,[{...receipt,...change}]),true);
+  for(const change of [{},{kind:"official_support"},{failed:undefined}])
+    assert.equal(singleBuyAvailable(hertzMint,[{...receipt,...change}]),false);
 
   const {usage,withinBudget}=require("./transactions.cjs");
   const full={count:12,used:120000000};

@@ -7,6 +7,8 @@ const {OnlinePumpAmmSdk,PUMP_AMM_SDK,PUMP_AMM_PROGRAM_ID,canonicalPumpPoolPda,bu
 const {submit,readReceipts,officialBuyCapLamports,officialSellCapLamports}=require("./transactions.cjs");
 const memo=new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 const buyCap=BigInt(officialBuyCapLamports), sellCap=BigInt(officialSellCapLamports);
+const singleBuyMint="BdUyeYPWcSBSu2ikqtn8MmaNBNjWEbe6mjnUw5FGpump";
+const singleBuyBudget=1_000_000_000n;
 const burnDivisor=2n; // Half of each new purchase, rounded down in base units.
 const burnCap=30000000n, keep=20000000n, floor=5000000n;
 const min=(...a)=>a.reduce((v,n)=>n<v?n:v);
@@ -46,7 +48,11 @@ async function market(rpc,mint,user){
   if(base<=0n||depth<=0n)throw Error("Empty market");
   return {s,token,mint,user,base,effective,depth,ata:s.userBaseTokenAccount,tokenProgram:mi.owner,inventory:amount(s.userBaseAccountInfo)};
 }
-function choose(m,cash,earmarked,signal,report={}){
+function singleBuyAvailable(mint,receipts){
+  return mint===singleBuyMint && !receipts.some(r=>r.mint===mint && !r.failed &&
+    (r.kind==="official_buy"||r.kind==="official_support") && r.budget>=Number(singleBuyBudget));
+}
+function choose(m,cash,earmarked,signal,report={},singleBuy=false){
   const {inventory,base,effective,depth}=m;
   const value=inventory*effective/base;
   const spendable=cash>keep?cash-keep:0n;
@@ -71,7 +77,10 @@ function choose(m,cash,earmarked,signal,report={}){
   const gap=below
     ? min(spendable,deficit*burnDivisor/(100n*(burnDivisor-1n)+targetPercent))
     : -deficit/100n;
-  const size=min(gap,signal.displacement/10n,below?buyCap:sellCap,depth/400n);
+  // A full-size purchase absorbs at most half the verified net sale and 5% of SOL depth.
+  const fullSizeBuy=singleBuy && below && gap>=singleBuyBudget && buyCap>=singleBuyBudget &&
+    signal.displacement>=2n*singleBuyBudget && depth>=20n*singleBuyBudget;
+  const size=fullSizeBuy?singleBuyBudget:min(gap,signal.displacement/10n,below?buyCap:sellCap,depth/400n);
   if(size<floor){report.reason=gap<floor?"Inventory adjustment below minimum size":"External flow or pool depth limits size";return null;}
   if(below)return {action:inventory>0n&&value*100n<total*15n?"support":"buy",amount:size};
   const free=inventory>earmarked?inventory-earmarked:0n;
@@ -139,7 +148,7 @@ async function runOfficial(rpc,mm,mint,cash,guard,report={}){
   const flow=require("./external-flow.cjs");
   if(!choice){
     signal=await flow.latestSignal(rpc,m,history);
-    choice=choose(m,BigInt(cash),accrued,signal,report);
+    choice=choose(m,BigInt(cash),accrued,signal,report,singleBuyAvailable(mint.toBase58(),receipts));
   }
   if(!choice)return "idle";
   report.reason="Selected "+choice.action;
@@ -148,4 +157,4 @@ async function runOfficial(rpc,mm,mint,cash,guard,report={}){
   return submit(rpc,mm,{...order,guard,sourceSignature:signal.signature,sourceSignatures:signal.sourceSignatures,
     checkSignal:async()=>{const valid=await flow.stillCurrent(rpc,m,signal);if(!valid)report.reason='Pool changed or signal expired before submission';return valid;}});
 }
-module.exports={market,choose,plan,runOfficial};
+module.exports={market,choose,plan,runOfficial,singleBuyAvailable};
