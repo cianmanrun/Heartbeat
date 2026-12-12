@@ -34,18 +34,23 @@ async function check(){
   function response(value,cash,signal){
     return choose({...unit,inventory:value},cash,0n,signal);
   }
-  // With fixed reference cash, selling 0.0056 SOL leaves 0.12 SOL
-  // of inventory against 0.12 SOL of reference cash: exactly 50%.
-  assert.deepEqual(response(125600000n,2959000000n,incoming),{action:"step",amount:5600000n});
-  assert.equal(response(124999999n,2959000000n,incoming),null);
+  // With the 0.12 SOL cash reference, retain ceil(0.12 * 45 / 55) in inventory.
+  assert.deepEqual(response(104000000n,2959000000n,incoming),{action:"step",amount:5818181n});
+  assert.equal(response(99038170n,2959000000n,incoming),null); // observed 45.22%, dust excess
+  assert.equal(response(103181818n,2959000000n,incoming),null);
+  assert.equal(response(103181819n,2959000000n,incoming).amount,5000000n);
+  assert.equal(response(104000000n,2959000000n,outgoing),null);
+  assert.equal(response(104000000n,2959000000n,null),null);
+  assert.equal(response(360000000n,2959000000n,incoming).action,"step"); // exactly 75%
+  assert.equal(response(360000001n,2959000000n,incoming).action,"return");
   assert.equal(response(87000000n,2959000000n,incoming),null);
   assert.equal(response(125600000n,2959000000n,outgoing),null);
   assert.equal(response(125600000n,2959000000n,null),null);
   // Cash crosses the reference ceiling mid-trade in either direction.
-  assert.equal(response(127000000n,136000000n,incoming).amount,7000000n);
+  assert.equal(response(105000000n,136000000n,incoming).amount,6818181n);
   assert.equal(response(92000000n,144000000n,outgoing).amount,5200000n);
   // Uncapped cash preserves the ordinary self-financing allocation equation.
-  assert.equal(response(78000000n,84000000n,incoming).amount,7000000n);
+  assert.equal(response(66000000n,84000000n,incoming).amount,7500000n);
   assert.deepEqual(response(400000000n,2959000000n,incoming),{action:"return",amount:10000000n});
 
   const {usage,withinBudget}=require("./transactions.cjs");

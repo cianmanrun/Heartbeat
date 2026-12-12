@@ -56,14 +56,18 @@ function choose(m,cash,earmarked,signal){
     if(rawAmount*effective/base>=100000n)return {action:"burn",amount:rawAmount};
   }
   if(!signal)return null;
-  const below=signal.drained && value*100n<total*45n;
-  const above=!signal.drained && value*100n>total*50n;
+  const inventoryTarget=45n;
+  const below=signal.drained && value*100n<total*inventoryTarget;
+  const above=!signal.drained && value*100n>total*inventoryTarget;
+  const isReturn=above && value*100n>total*75n;
   if(!below&&!above)return null;
   // Solve for the target inventory value after the swap at the observed price.
   // The reference cash can stay capped even as the actual wallet balance changes.
-  const targetPercent=below?45n:50n;
-  const targetValue=min(referenceCash*targetPercent/(100n-targetPercent),
-    (value+spendable)*targetPercent/100n);
+  const targetPercent=isReturn?50n:inventoryTarget;
+  // Round retained inventory up on sales so rounding cannot create a saleable excess.
+  const divide=(numerator,denominator)=>(numerator+(above?denominator-1n:0n))/denominator;
+  const targetValue=min(divide(referenceCash*targetPercent,100n-targetPercent),
+    divide((value+spendable)*targetPercent,100n));
   const gap=below?targetValue-value:value-targetValue;
   const size=min(gap,signal.displacement/10n,swapCap,depth/400n,below?available:swapCap);
   if(size<floor)return null;
@@ -71,7 +75,7 @@ function choose(m,cash,earmarked,signal){
   const free=inventory>earmarked?inventory-earmarked:0n;
   const rawAmount=min(size*base/effective,free);
   if(rawAmount<=0n||rawAmount*effective/base<floor)return null;
-  return {action:value*100n>total*75n?"return":"step",amount:rawAmount};
+  return {action:isReturn?"return":"step",amount:rawAmount};
 }
 async function plan(m,action,size){
   const {s,user,mint,token,tokenProgram}=m;

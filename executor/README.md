@@ -20,7 +20,7 @@ Each scan values the strategy's finalized, acquired inventory at the current res
 | --- | --- |
 | Buy | After an eligible external sale, buy toward 45% if below target. Set aside 1% of the purchased tokens for a later burn. The first acquisition uses Buy. |
 | Support | After an eligible external sale, with existing inventory below 15%, buy toward 45% and burn 2% of the purchase in the same transaction. |
-| Step | After an eligible external buy, above 50% through 75%, sell toward 50%. |
+| Step | After an eligible external net buy, above 45% through 75%, sell surplus inventory toward the 45% Buy target. The excess must cover the minimum swap. |
 | Return | After an eligible external buy, above 75%, sell toward 50%. SOL settles back to the MM. |
 | Burn | Burn accumulated tokens once their indicative value reaches 0.0001 SOL. Validate both the token account and the mint supply decrease. |
 
