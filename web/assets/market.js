@@ -1,16 +1,6 @@
-import { loadTrades, addTrades, units, showCurveQuote } from "./candles.js?v=curve3";
-const selectedMarket = new URLSearchParams(location.search).get("market");
-const isTestMarket = selectedMarket === "test" || (!selectedMarket && !document.body.dataset.mint);
-const testMarket = document.getElementById("testMarket");
-const mint = isTestMarket ? testMarket.dataset.mint : document.body.dataset.mint;
-const symbol = isTestMarket ? "TEST" : "$HERTZ";
-const curve = isTestMarket ? testMarket.dataset.pool : document.body.dataset.curve;
-const venue = curve ? "pump.fun" : "PumpSwap";
-testMarket.hidden = !isTestMarket;
-if (isTestMarket) {
-  document.title = "TEST Coin | Hertzline";
-  document.getElementById("reserveView").hidden = true;
-}
+import { loadTrades, addTrades, units } from "./candles.js?v=preview1";
+const mint = document.body.dataset.mint;
+const symbol = "$HERTZ";
 const quote = "SOL";
 const pair = symbol + "/" + quote;
 const el = (id) => document.getElementById(id);
@@ -33,7 +23,6 @@ let history = [];
 let reserve = false;
 let lastTradeAt = 0;
 let lastStatsAt = 0;
-let curveQuote = null;
 units(symbol, quote);
 set("fhT", pair + " trades");
 function status(message) {
@@ -52,11 +41,7 @@ function counters() {
         "Reserve status",
       ]
     : headings;
-  labels.forEach((node, i) => {
-    node.textContent = i === 0 && !reserve && !history.length && curveQuote
-      ? (curveQuote.launch ? "Launch quote" : "Curve quote")
-      : names[i];
-  });
+  labels.forEach((node, i) => (node.textContent = names[i]));
   const notes = reserve
     ? [
         "Received by reserve",
@@ -65,25 +50,24 @@ function counters() {
         "1 SOL equivalent",
       ]
     : [
-        curveQuote && !history.length ? "Slot " + curveQuote.slot : venue,
-        pair + " · " + venue,
+        "PumpSwap",
+        pair + " · PumpSwap",
         "Rolling 24 hours",
         "Rolling 24 hours",
       ];
-  const values = [metrics.price ?? curveQuote?.price, metrics.volume, metrics.high, metrics.low];
+  const values = [metrics.price, metrics.volume, metrics.high, metrics.low];
   ids.forEach((id, i) => {
     const value = values[i];
-    const nano = !reserve && i !== 1 && value > 0 && value < 0.000001;
     const formatted =
       reserve || value == null
         ? "—"
-        : (nano ? value * 1e9 : value).toLocaleString(
+        : value.toLocaleString(
             "en-US",
             i === 1
               ? { maximumFractionDigits: 2 }
               : {
                   minimumFractionDigits: 2,
-                  maximumFractionDigits: nano ? 3 : value < 0.1 ? 8 : 4,
+                  maximumFractionDigits: value < 0.1 ? 8 : 4,
                 },
           );
     const [whole, fraction] = formatted.split(".");
@@ -94,7 +78,7 @@ function counters() {
       unitIds[i],
       reserve
         ? ["SOL", "SOL", "%", "%"][i]
-        : nano ? "nSOL" : [quote, "USD", quote, quote][i],
+        : [quote, "USD", quote, quote][i],
     );
   });
   if (reserve) {
@@ -118,13 +102,12 @@ counters();
 
 function reconcile(trades) {
   const added = [];
-  const existingSignatures = new Set(history.map(t => t.hash));
   for (const trade of trades) {
     if (
       !Number.isFinite(trade.time) ||
       !(trade.price > 0) ||
       !(trade.amount > 0) ||
-      (trade.hash && existingSignatures.has(trade.hash)) || seen.has(trade.id)
+      seen.has(trade.id)
     )
       continue;
     seen.add(trade.id);
@@ -170,12 +153,12 @@ function applyStats(time, values) {
   }
   counters();
 }
-function trackPool() {
+function officialPool() {
   const api = "https://api.geckoterminal.com/api/v2/networks/solana";
   const sol = "So11111111111111111111111111111111111111112";
   let nextStatsAt = 0;
-  let pool = curve || null;
-  let pending = false;
+  let pool,
+    pending = false;
   const cacheKey = "hertzline.confirmed.swaps." + mint;
   async function refresh() {
     if (pending || document.hidden) return;
@@ -234,7 +217,7 @@ function trackPool() {
       status(
         lastTradeAt
           ? "Last swap " + new Date(lastTradeAt).toLocaleTimeString()
-          : "Awaiting first indexed trade",
+          : "Awaiting first swap",
       );
       if (Date.now() >= nextStatsAt) {
         nextStatsAt = Date.now() + 60000;
@@ -269,7 +252,7 @@ function trackPool() {
           ? "Last swap " +
               new Date(lastTradeAt).toLocaleTimeString() +
               " · retrying"
-          : curveQuote ? "Trade index retrying" : "Trade feed unavailable - retrying",
+          : "Connecting to pool",
       );
     } finally {
       pending = false;
@@ -281,27 +264,9 @@ function trackPool() {
 }
 el("tf").querySelectorAll("button").forEach(button => button.disabled = true);
 if (mint) {
-  status(isTestMarket ? "Checking indexed trades" : "Looking for the token pool");
-  trackPool();
-  if (curve) {
-    import("./curve-feed.js").then(({watchCurve}) => watchCurve({
-      mint, curve, recordedLaunch:isTestMarket,
-      onTrades(trades) {
-        reconcile(trades);
-        if (trades.length) status("Last swap " + new Date(lastTradeAt).toLocaleTimeString());
-      },
-      onQuote(point) {
-        curveQuote = point;
-        if (!history.length) {
-          showCurveQuote(point);
-          el("chartMessage").hidden = true;
-          counters();
-        }
-      },
-    })).catch(() => { /* The indexed trade feed continues independently. */ });
-  }
+  status("Looking for the token pool");
+  officialPool();
 } else {
-  status("Awaiting $HERTZ launch");
-  el("testLink").hidden = false;
+  status("Awaiting token launch");
   el("previewLink").hidden = false;
 }

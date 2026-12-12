@@ -15,11 +15,7 @@ out = args.output
 out.mkdir(parents=True, exist_ok=True)
 shutil.copytree(root / "assets", out / "assets", dirs_exist_ok=True)
 header = (root / "header.html").read_text("utf8")
-market = json.loads((root / "market.json").read_text("utf8"))
-mint = market["officialMint"]
-curve = market.get("officialCurve")
-if curve and (not mint or not re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", curve)):
-    raise ValueError("Invalid official bonding curve configuration")
+mint = json.loads((root / "market.json").read_text("utf8"))["officialMint"]
 if mint is not None:
     if not isinstance(mint, str) or not re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", mint):
         raise ValueError("Invalid official mint")
@@ -30,8 +26,6 @@ for src in sorted((root / "pages").glob("*.html")):
     page_header = header.replace('href="' + route + '"', 'aria-current="page" href="' + route + '"')
     html = src.read_text("utf8").replace("<!--header-->", page_header)
     html = html.replace("{{officialMint}}", mint or "")
-    html = html.replace("{{officialCurve}}", curve or "")
-    html = html.replace("{{testMarketVisibility}}", "hidden" if mint else "")
     html = re.sub(r'((?:href|src)=")/(?!/)', lambda match: match[1] + base + "/", html)
     dest = out / (name + ".html" if name in {"index", "404"} else name + "/index.html")
     dest.parent.mkdir(parents=True, exist_ok=True)
