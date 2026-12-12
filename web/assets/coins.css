@@ -78,3 +78,13 @@
 @media(max-width:560px){.bar{flex-wrap:wrap;gap:12px;}.bar input{width:100%;order:3;}.tile .th{gap:6px;}.tile .cap{font-size:13px;}.coin-info{gap:10px;}}
 
 .tile .th .wallet-mark {width:20px;height:10px;max-width:20px;max-height:10px;}
+
+.tile .metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px;margin:0;padding:14px 0;border-block:1px solid var(--hair);}
+.metrics dt,.snapshot {font:11px/1.4 var(--sans);color:var(--muted);}
+.metrics dd {margin:4px 0 0;font:500 13px/1.4 var(--mono);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.metrics .gain {color:var(--up);}
+.metrics .loss {color:var(--down);}
+.snapshot {display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;}
+.tile .th i {overflow:hidden;text-overflow:ellipsis;}
+.tile .cap {flex:none;}
+@media(max-width:360px){.tile .metrics {grid-template-columns:repeat(2,minmax(0,1fr));}}

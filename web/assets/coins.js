@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const api="https://hertzline-market-feed.vercel.app/api/creator?action=coins";
+const api="https://hertzline-market-feed.vercel.app/api/creator?action=coins&activity=1";
 const params=new URLSearchParams(location.search);
 
 const tiles=$("tiles"),status=$("directoryStatus");
@@ -48,17 +48,46 @@ function area(row) {
   return wrap;
 }
 const resize=new ResizeObserver(entries=>entries.forEach(e=>e.target.redraw?.()));
+const dash="\u2014";
+const compact=new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2});
+const dollars=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:2});
+const percent=new Intl.NumberFormat("en-US",{signDisplay:"exceptZero",maximumFractionDigits:2});
+const dateTime=new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});
+function metric(grid,label,text,tone) {
+  const pair=el("div");
+  pair.append(el("dt","",label),el("dd",tone,text));
+  grid.append(pair);
+}
+function metrics(row) {
+  const grid=el("dl","metrics");
+  const day=row.day||{}, change=day.priceChangePercent;
+  const count=n=>Number.isSafeInteger(n)&&n>=0?fmt.format(n):dash;
+  const volume=day.volumeUSD;
+  metric(grid,"24h volume",Number.isFinite(volume)&&volume>=0?dollars.format(volume):dash);
+  metric(grid,"24h change",Number.isFinite(change)?percent.format(change)+"%":dash,
+    change>0?"gain":change<0?"loss":"");
+  metric(grid,"24h buys / sells",count(day.numBuys)+" / "+count(day.numSells));
+  const supply=/^\d+$/.test(row.supply)&&Number.isInteger(row.decimals)?Number(row.supply)/10**row.decimals:NaN;
+  metric(grid,"Token supply",Number.isFinite(supply)?compact.format(supply):dash);
+  metric(grid,"Project wallet",Number.isFinite(row.walletSol)?fmt.format(row.walletSol)+" SOL":dash);
+  metric(grid,"Market",row.venue||dash);
+  return grid;
+}
 function card(row) {
   const a=el("a","tile");
   a.href="../c/?mint="+encodeURIComponent(row.mint);
   const top=el("div","th"), mark=el("img","wallet-mark");
   mark.width=20;mark.height=10;mark.alt="";mark.src=new URL("./wallet-mark.svg?v=pulse1",import.meta.url);top.append(mark);
   top.append(el("b","",row.name),el("i","","$"+row.symbol),el("span","cap",Number.isFinite(row.cap)?fmt.format(row.cap)+" SOL":"—"));
-  const plot=area(row), info=el("div","tx");
+  const plot=area(row), info=el("div","snapshot");
   const capLabel=el("span","cap-label","Implied cap");
   top.querySelector(".cap").prepend(capLabel);
-  info.append(el("span","",row.venue),el("span","",fmt.format(row.walletSol)+" SOL in project wallet"));
-  a.append(top,plot,info);
+  if(Number.isFinite(row.observedAt)){
+    const stamp=el("time","",dateTime.format(row.observedAt));
+    stamp.dateTime=new Date(row.observedAt).toISOString();
+    info.append(el("span","","On-chain snapshot"),stamp);
+  }
+  a.append(top,plot,metrics(row),info);
   return a;
 }
 let rows=[],ready=false,last="",error=false;
@@ -66,7 +95,7 @@ $("q").value=params.get("q")||"";
 function render(){
   const q=$("q").value.toLowerCase().trim(),sort=$("by").value;
   const visible=rows.filter(r=>[r.name,r.symbol,r.mint].some(s=>s.toLowerCase().includes(q)));
-  visible.sort((a,b)=>(sort==="cap"?(b.cap??-1)-(a.cap??-1):sort==="wallet"?b.walletSol-a.walletSol:0)||b.listedAt-a.listedAt||a.mint.localeCompare(b.mint));
+  visible.sort((a,b)=>(sort==="cap"?(b.cap??-1)-(a.cap??-1):sort==="wallet"?b.walletSol-a.walletSol:sort==="volume"?(b.day?.volumeUSD??-1)-(a.day?.volumeUSD??-1):0)||b.listedAt-a.listedAt||a.mint.localeCompare(b.mint));
   $("count").textContent=ready?(q?visible.length+" of "+rows.length:rows.length)+" "+(rows.length===1?"coin":"coins"):"";
   status.hidden=!error&&ready&&visible.length>0;
   status.textContent=error?(ready?"Showing the last loaded launches. Retrying…":"Launch records are unavailable. Retrying…"):

@@ -5,13 +5,37 @@ const {PUMP_SDK,PUMP_FEE_PROGRAM_ID}=require("@pump-fun/pump-sdk");
 const {verifyMarket,verifyLock,ruleAddresses}=require("./launch.cjs");
 const identity=require("../authority.json");
 const pageSize=48;
+async function readDailyActivity(coins) {
+  try {
+    const response = await fetch("https://frontend-api-v3.pump.fun/coins/market-activity/batch", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        addresses: coins.map(coin => coin.mint),
+        intervals: ["24h"],
+        metrics: ["volumeUSD", "numBuys", "numSells", "priceChangePercent"]
+      }),
+      signal: AbortSignal.timeout(3500)
+    });
+    if (response.ok) return await response.json();
+  } catch {
+    // Keep the verified registry and its on-chain observations available.
+  }
+  return {};
+}
 async function list(req,res,redis) {
   const offset=Number(req.query.offset || 0);
   if(!Number.isSafeInteger(offset)||offset<0||offset>1000000) return res.status(400).end();
   const ids=await redis("ZREVRANGE","hz:coins",offset,offset+pageSize);
   const rows=ids.length ? await redis("MGET",...ids.slice(0,pageSize).map(id=>"hz:coin:"+id)) : [];
   res.setHeader("Cache-Control","public, s-maxage=5, stale-while-revalidate=10");
-  return res.json({coins:rows.filter(Boolean).map(JSON.parse),next:ids.length>pageSize?offset+pageSize:null});
+  const coins=rows.filter(Boolean).map(JSON.parse);
+  if (req.query.activity === "1" && coins.length) {
+    const daily = await readDailyActivity(coins);
+    for (const coin of coins) coin.day = daily?.[coin.mint]?.["24h"] ?? null;
+    res.setHeader("Cache-Control","public, s-maxage=20, stale-while-revalidate=20");
+  }
+  return res.json({coins,next:ids.length>pageSize?offset+pageSize:null});
 }
 async function observe(rpc,redis,mint,official=false) {
   const id=mint.toBase58(), key=(official?"hz:official:market:":"hz:coin:")+id;
