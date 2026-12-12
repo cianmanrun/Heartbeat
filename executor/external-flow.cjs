@@ -6,7 +6,7 @@ const identity = require("../beat-feed/authority.json");
 
 const lifetimeMs = 90000;
 // Allow the quote and its pre-broadcast recheck time to finish before the
-// oldest input expires. Consecutive 30-second scans overlap by 45 seconds.
+// oldest input expires. Successive checks can observe the same swaps. Settlement receipts prevent reuse.
 const observationMs = 75000;
 const maxEntries = 64;
 const tokenPrograms = new Set([String(TOKEN_PROGRAM_ID), String(TOKEN_2022_PROGRAM_ID)]);
