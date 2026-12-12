@@ -30,6 +30,15 @@ module.exports = async function operations(req, res, redis) {
     await redis("SET","hz:executor:latest",JSON.stringify(status));
     return res.json({ok:true});
   }
+  if(body.op==="observe") {
+    const {Connection}=require("@solana/web3.js");
+    const rpc=new Connection(process.env.SOLANA_RPC_URL,"confirmed");
+    if(await rpc.getGenesisHash()!=="5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d") throw Error("Mainnet unavailable");
+    const mint=new PublicKey(body.mint);
+    if(body.kind==="direct" && await redis("GET","hz:direct-mint:"+body.address)===mint.toBase58())
+      await redis("SET","hz:direct-project:"+body.mint,JSON.stringify({address:body.address}),"NX");
+    return res.json({observed:await require("./coins.cjs").observe(rpc,redis,mint)});
+  }
   const prefix = { launch:"hz:mint:", direct:"hz:direct-mint:" }[body.kind];
   if (body.op!=="registry" || typeof prefix!=="string" || !/^\d{1,20}$/.test(body.cursor)) return res.status(400).end();
   const [cursor, keys] = await redis("SCAN",body.cursor,"MATCH",prefix+"*","COUNT",100);

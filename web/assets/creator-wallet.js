@@ -134,7 +134,10 @@ function receipt(mint) {
   const link = document.createElement("a");
   link.href = "https://pump.fun/coin/" + mint; link.target = "_blank"; link.rel="noopener noreferrer";
   link.textContent = "View coin on pump.fun";
-  status.replaceChildren("Launch and creator-fee lock confirmed. ",link);
+  const directory=document.createElement("a");
+  directory.href=new URL("../coins/?mint="+encodeURIComponent(mint),location.href).href;
+  directory.textContent="View on Hertzline";
+  status.replaceChildren("Launch and creator-fee lock confirmed. ",directory," · ",link);
 }
 async function launch() {
   if (busy || !byId("lf").reportValidity()) return;

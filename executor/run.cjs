@@ -111,6 +111,9 @@ async function main() {
       const p=await inspect(rpc,records[(start+i)%records.length],mm,reserve);
       if(!p) continue;
       status.verified++;
+      const record=records[(start+i)%records.length];
+      try {await request("operator",{op:"observe",mint:record.mint,kind:record.kind,address:record.address},mm);}
+      catch {process.stderr.write("Directory observation deferred.\n");}
       if(!submitted) {
         status.projectsState=waiting ? prior : !funded ? "waiting_fee_payer" : await project(rpc,mm,reserve,p);
         submitted=status.projectsState==="submitted";

@@ -127,6 +127,7 @@ async function build(req, rpc) {
   let uri = await redis("GET",key+":uri");
   if (!uri) {
     const imageURI = await pin(new Blob([image],{type:details.mediaType}), "token-image");
+    await redis("SET","hz:coin-info:"+mintSigner.publicKey.toBase58(),JSON.stringify({name:details.name,symbol:details.symbol,image:imageURI}));
     const meta = { name:details.name,symbol:details.symbol,description:details.description,image:imageURI,
       website:details.website,twitter:details.twitter,telegram:details.telegram };
     uri = await pin(new Blob([JSON.stringify(meta)],{type:"application/json"}), "metadata.json");
@@ -149,6 +150,7 @@ module.exports = async function handler(req,res) {
   if(req.method==="OPTIONS")return res.status(204).end();
   try {
     const action=req.query.action;
+    if (action==="coins" && req.method==="GET") return await require("../lib/coins.cjs").list(req,res,redis);
     if (action==="execution" || action==="operator") return await require("../lib/operations.cjs")(req,res,redis);
     if (action==="media" && req.method==="GET") {
       if (!/^[a-zA-Z0-9_-]{43}$/.test(req.query.id)) fail("Invalid content identifier.");
@@ -202,6 +204,8 @@ module.exports = async function handler(req,res) {
       }
       await redis("SET","hz:direct-mint:"+address,mint.toBase58(),"NX");
       if (await redis("GET","hz:direct-mint:"+address)!==mint.toBase58()) fail("This wallet already belongs to another project.",409);
+      await redis("SET","hz:direct-project:"+mint.toBase58(),JSON.stringify({address}),"NX");
+      await require("../lib/coins.cjs").observe(rpc,redis,mint).catch(()=>{});
       return res.json({locked:true,mint:mint.toBase58()});
     }
     if (action==="build" && req.method==="POST") {
@@ -217,6 +221,7 @@ module.exports = async function handler(req,res) {
       verifyMarket(infos,mint);
       verifyLock(infos[2],mint,new PublicKey(JSON.parse(record).address),await buybackReserve());
       await redis("SET","hz:confirmed:"+mint.toBase58(),JSON.stringify({mint:mint.toBase58(),projectWallet:JSON.parse(record).address,reserve:identity.buybackReserve}),"NX");
+      await require("../lib/coins.cjs").observe(rpc,redis,mint).catch(()=>{});
       return res.json({confirmed:true,mint:mint.toBase58()});
     }
     fail("Unknown request.",404);
