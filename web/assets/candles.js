@@ -388,12 +388,24 @@ for (const type of marketTypes) {
   categoryBoxes.append(button);
 }
 const latestActions = new Map();
+const actionSources = new Map();
+export function walletActionName(action,source){
+  if(source==="reserve"&&action==="buy")return "Reserve buyback";
+  const name=action.charAt(0).toUpperCase()+action.slice(1);
+  if(source==="reserve")return "Reserve "+action;
+  return source==="inventory"?"MM "+action:name;
+}
 export function setOfficialActions(actions, highlight=false) {
   const previous=new Map(latestActions);
   latestActions.clear();
+  actionSources.clear();
+  markerSignature="";
+  Be="";
+  xe.forEach(row=>row.k=-1);
   const counts = new Map();
   for (const action of actions) {
     const name = action.action;
+    if(action.source)actionSources.set(action.hash,action.source);
     counts.set(name, (counts.get(name) || 0) + 1);
     if (!latestActions.has(name) || latestActions.get(name).time < action.time) latestActions.set(name, action);
   }
@@ -402,7 +414,12 @@ export function setOfficialActions(actions, highlight=false) {
     const event = latestActions.get(key), count = counts.get(key) || 0;
     button.querySelector("b").textContent = String(count);
     button.dataset.count = String(count);
-    const label = event ? name + " \u00b7 " + count + " in recent finalized activity \u00b7 latest " + new Date(event.time).toLocaleString() : name + " \u00b7 no recent finalized actions";
+    let label = event ? name + " \u00b7 " + count + " in recent finalized activity \u00b7 latest " + new Date(event.time).toLocaleString() : name + " \u00b7 no recent finalized actions";
+    if(count && (key==="buy"||key==="burn")){
+      const inventory=actions.filter(a=>a.action===key && a.source==="inventory").length;
+      const reserve=actions.filter(a=>a.action===key && a.source==="reserve").length;
+      if(inventory||reserve)label+=" / "+inventory+" MM, "+reserve+" reserve"+(count>inventory+reserve?", "+(count-inventory-reserve)+" unclassified":"");
+    }
     button.setAttribute("aria-label",label);
     button.title = label;
     const prior=previous.get(key);
@@ -534,7 +551,7 @@ function renderEvents(first, last, xAt, volumeHeight) {
       }
       pin.bucket = lastBucket[type];
       const name = !heartbeat && type === 3 ? "Sell" : eventLabels[type];
-      let label = name + " at " + jt(D[lastRow[type]] / 1000);
+      let label = (officialMarket?walletActionName(name.toLowerCase(),actionSources.get(rowLinks[lastRow[type]])):name) + " at " + jt(D[lastRow[type]] / 1000);
       if (counts[type] > 1) label += " \u00b7 " + counts[type] + " in this group";
       pin.node.setAttribute("aria-label", label);
     }
@@ -869,8 +886,8 @@ function nt(e, t, n) {
     e.rs !== d &&
       ((e.rs = d),
       (e.ic.innerHTML = !heartbeat && d === 3 ? sellIcon : sn[d]),
-      (e.wl.textContent = heartbeat ? eventNames[d] : a ? "Sell" : "Buy"),
       (e.r.className = d ? "r hb" : "r")),
+    (e.wl.textContent=officialMarket && d ? walletActionName(eventLabels[d].toLowerCase(),actionSources.get(rowLinks[t])) : heartbeat ? eventNames[d] : a ? "Sell" : "Buy"),
     (e.a.innerHTML =
       d === 5
         ? `<span class="bn">${Tn(n || re[t] > 0 ? re[t] : P[t] / Y[t])} ${Le}</span>`

@@ -160,8 +160,9 @@ async function metrics(rpc,redis,mint){
     }
   }
   const job=JSON.parse(status||"null");
+  const sources=new Map((job?.officialMint===id?job.marketSources||[]:[]).map(r=>[r.signature,r.source]));
   return {mint:id,coin,fees,
-    feesScope,checkedAt:job?.officialMint===id?job.checkedAt:null,volume:mm.complete?mm.sum:null,actions:mm.actions,
+    feesScope,checkedAt:job?.officialMint===id?job.checkedAt:null,volume:mm.complete?mm.sum:null,actions:mm.actions.map(a=>({...a,source:sources.get(a.hash)})),
     nextCheckAt:job?.officialMint===id?job.nextCheckAt??null:null,
     mmState:job?.officialMint===id&&Date.now()-job.checkedAt<900000?job.officialState:null};
 }

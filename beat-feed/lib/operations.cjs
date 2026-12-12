@@ -36,6 +36,11 @@ module.exports = async function operations(req, res, redis) {
         ["fee_distribution","fee_split","liquidity","buyback_burn","official_buy","official_support","official_step","official_return","official_burn"].includes(r.kind) &&
         /^[1-9A-HJ-NP-Za-km-z]{80,88}$/.test(r.signature) && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(r.mint) &&
         Number.isSafeInteger(r.slot) && r.slot>0)) return res.status(400).end();
+    if(body.marketSources!==undefined){
+      if(!Array.isArray(body.marketSources)||body.marketSources.length>120||!body.marketSources.every(r=>r &&
+        /^[1-9A-HJ-NP-Za-km-z]{80,88}$/.test(r.signature)&&["reserve","inventory"].includes(r.source)))return res.status(400).end();
+      status.marketSources=body.marketSources.map(({signature,source})=>({signature,source}));
+    }
     status.receipts=receipts.map(({signature,kind,mint,slot})=>({signature,kind,mint,slot}));
     await redis("SET","hz:executor:latest",JSON.stringify(status));
     return res.json({ok:true});

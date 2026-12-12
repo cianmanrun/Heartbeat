@@ -44,22 +44,22 @@ async function market(rpc,mint,user){
   if(base<=0n||depth<=0n)throw Error("Empty market");
   return {s,token,mint,user,base,effective,depth,ata:s.userBaseTokenAccount,tokenProgram:mi.owner,inventory:amount(s.userBaseAccountInfo)};
 }
-function choose(m,cash,earmarked,signal){
+function choose(m,cash,earmarked,signal,remaining=cap){
   const {inventory,base,effective,depth}=m;
   const value=inventory*effective/base;
   const available=min(book,cash>keep?cash-keep:0n);
   const total=available+value;
   if(!total)return null;
   if(earmarked>0n&&inventory>=earmarked&&earmarked*effective/base>=100000n) {
-    const rawAmount=min(earmarked,cap*base/effective);
-    if(rawAmount>0n)return {action:"burn",amount:rawAmount};
+    const rawAmount=min(earmarked,min(cap,remaining)*base/effective);
+    if(rawAmount*effective/base>=100000n)return {action:"burn",amount:rawAmount};
   }
   if(!signal)return null;
   const below=signal.drained && value*100n<total*45n;
   const above=!signal.drained && value*100n>total*50n;
   if(!below&&!above)return null;
   const gap=below?total*45n/100n-value:value-total*50n/100n;
-  const size=min(gap,signal.displacement/10n,cap,depth/400n,below?available:cap);
+  const size=min(gap,signal.displacement/10n,cap,remaining,depth/400n,below?available:cap);
   if(size<floor)return null;
   if(below)return {action:inventory>0n&&value*100n<total*15n?"support":"buy",amount:size};
   const free=inventory>earmarked?inventory-earmarked:0n;
@@ -116,19 +116,21 @@ async function plan(m,action,size){
 async function runOfficial(rpc,mm,mint,cash,guard){
   if(BigInt(cash)<=keep)return "waiting_fee_payer";
   const day=usage();
-  if(day.count>=12||day.used>=Number(book))return "budget_limit";
+  const remaining=book-BigInt(day.used);
+  if(remaining<100000n)return "budget_limit";
   const m=await market(rpc,mint,mm.publicKey);if(!m)return "waiting_market";
   const history=readReceipts();
   const receipts=history.filter(r=>!r.failed&&r.mint===mint.toBase58()&&r.kind.startsWith("official_"));
   const accrued=receipts.reduce((sum,r)=>sum+BigInt(r.burnLedger||0),0n);
   const owned=receipts.reduce((sum,r)=>sum+BigInt(r.tokenDelta||0),0n);
   m.inventory=min(m.inventory,owned);
-  let choice=choose(m,BigInt(cash),accrued);
+  let choice=choose(m,BigInt(cash),accrued,null,remaining);
   let signal=null;
   const flow=require("./external-flow.cjs");
+  if(!choice && remaining<floor)return "budget_limit";
   if(!choice){
     signal=await flow.latestSignal(rpc,m,history);
-    choice=choose(m,BigInt(cash),accrued,signal);
+    choice=choose(m,BigInt(cash),accrued,signal,remaining);
   }
   if(!choice)return "idle";
   const order=await plan(m,choice.action,choice.amount);

@@ -10,6 +10,11 @@ function readReceipts() {
   if (!fs.existsSync(receipts)) return [];
   return fs.readFileSync(receipts,"utf8").trim().split("\n").filter(Boolean).map(line=>JSON.parse(line));
 }
+const inventoryActions=new Set(["official_buy","official_support","official_step","official_return","official_burn"]);
+function withinBudget(kind,budget,day) {
+  return Number.isSafeInteger(budget) && budget>=0 && day.used+budget<=120000000 &&
+    (inventoryActions.has(kind) || day.count<12);
+}
 function usage() {
   const recent=readReceipts().filter(r=>r.time>Date.now()-86400000);
   return {count:recent.length,used:recent.reduce((sum,r)=>sum+r.budget,0)};
@@ -34,7 +39,7 @@ async function reconcile(rpc,approvedMint) {
 async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,owner=null,officialDebit=0,burnLedger="0",tokenDelta="0",guard,sourceSignature,checkSignal}) {
   if (fs.existsSync(pending)) throw Error("Outstanding transaction");
   const day=usage();
-  if (day.count>=12 || day.used+budget>120000000) return "budget_limit";
+  if (!withinBudget(kind,budget,day)) return "budget_limit";
   const payer=mm.publicKey;
   const lookupKeys=["Hyif6eWb8x88RVrvjPfabsgRYnwkVnyByEXTVTXbUcyP","A4yiwQvqAwKxfMqHQhJS8r5iB6yhWs2RsN7tiewjhCtH"];
   const tables=(await Promise.all(lookupKeys.map(async k=>(await rpc.getAddressLookupTable(new PublicKey(k))).value))).filter(t=>t?.isActive());
@@ -67,4 +72,4 @@ async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,
   if (sent!==signature) throw Error("Unexpected transaction signature");
   return "submitted";
 }
-module.exports={submit,reconcile,usage,readReceipts};
+module.exports={submit,reconcile,usage,readReceipts,withinBudget};

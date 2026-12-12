@@ -140,7 +140,10 @@ async function main() {
   }
   const nextCheckAt=Number(process.env.HERTZ_NEXT_CHECK_MS);
   if(Number.isSafeInteger(nextCheckAt))status.nextCheckAt=nextCheckAt;
-  status.receipts=readReceipts().filter(r=>!r.failed).slice(-5).reverse().map(({signature,kind,mint,slot})=>({signature,kind,mint,slot}));
+  const finalized=readReceipts().filter(r=>!r.failed);
+  status.marketSources=finalized.filter(r=>r.mint===approved && (r.kind.startsWith("official_")||r.kind==="buyback_burn"))
+    .slice(-120).map(r=>({signature:r.signature,source:r.kind==="buyback_burn"?"reserve":"inventory"}));
+  status.receipts=finalized.slice(-5).reverse().map(({signature,kind,mint,slot})=>({signature,kind,mint,slot}));
   await request("operator",{op:"status",...status},mm);
   if(full){
     fs.writeFileSync(cachePath+".new",JSON.stringify({startedAt:scanStart,snapshot:projectSnapshot}),{flush:true});

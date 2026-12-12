@@ -85,7 +85,7 @@
           <tr><th scope="row">Burn</th><td>Tokens set aside from buys become eligible for burning once their estimated value reaches 0.0001 SOL.</td></tr>
         </tbody>
       </table>
-      <p>The wallet keeps 0.02 SOL for costs. A response can cover at most 10% of the external reserve change. Each swap must reach 0.005 SOL and is capped at the smaller of 0.03 SOL or 0.25% of measured SOL depth, with 0.5% slippage tolerance. The executor shares a rolling 24-hour budget of 0.12 SOL and 12 transactions across projects and the official market. A scan can finish without a trade.</p>
+      <p>The wallet keeps 0.02 SOL for costs. A response can cover at most 10% of the external reserve change. Each swap must reach 0.005 SOL and is capped at the smaller of 0.03 SOL or 0.25% of measured SOL depth, with 0.5% slippage tolerance. The rolling 24-hour SOL budget is 0.12 SOL across all operations. Official MM buys, sells and inventory burns have no transaction-count limit. Project operations and reserve buybacks still require fewer than 12 executor receipts in the preceding 24 hours. A scan can finish without a trade.</p>
     </section>
     <section class="way" id="markets">
       <h2>Read a project's market</h2>

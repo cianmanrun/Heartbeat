@@ -1,4 +1,4 @@
-import {officialRows,setOfficialActions} from "./candles.js?v=confirmedflow1";
+import {officialRows,setOfficialActions,walletActionName} from "./candles.js?v=walletsource1";
 const api="https://hertzline-market-feed.vercel.app/api/creator";
 const el=id=>document.getElementById(id);
 function value(id,n,digits){
@@ -58,7 +58,7 @@ export function start(mint,initial){
       const time=document.createElement("time");time.dateTime=new Date(action.time).toISOString();
       time.textContent=new Date(action.time).toLocaleTimeString([], {hour12:false});
       time.title=new Date(action.time).toLocaleString();
-      const kind=document.createElement("b");kind.textContent=(action.action||"trade").replace(/^./,s=>s.toUpperCase());
+      const kind=document.createElement("b");kind.textContent=walletActionName(action.action||"trade",action.source);
       const size=document.createElement("span");
       if(action.action==="burn" && action.rawTokens!=null){
         size.textContent=(Number(action.rawTokens)/10**coin.decimals).toLocaleString("en-US",{maximumFractionDigits:6})+" "+coin.symbol;
@@ -68,7 +68,7 @@ export function start(mint,initial){
     history.replaceChildren(...rows);
     if(!rows.length)history.textContent="No finalized MM actions found yet.";
   }
-  const stateLabels={idle:"Watching",checked:"Checked",submitted:"Submitted",waiting_confirmation:"Confirming",waiting_fees:"Waiting for fees",waiting_market:"Waiting for market",waiting_fee_payer:"Waiting for SOL",review_required:"In review",budget_limit:"At limit"};
+  const stateLabels={idle:"Watching",checked:"Checked",submitted:"Submitted",waiting_confirmation:"Confirming",waiting_fees:"Waiting for fees",waiting_market:"Waiting for market",waiting_fee_payer:"Waiting for SOL",review_required:"In review",budget_limit:"SOL budget"};
   function renderNextCheck(){
     const now=Date.now(), checked=metrics?.checkedAt, next=metrics?.nextCheckAt;
     const fresh=Number.isFinite(checked) && now-checked<150000;
@@ -114,7 +114,7 @@ export function start(mint,initial){
     const last=metrics.actions?.find(a=>/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(a.hash));
     if(last){
       receipt.href="https://solscan.io/tx/"+last.hash;
-      receipt.textContent="MM "+(last.action||"trade")+" "+(last.sol?last.sol.toFixed(4)+" SOL ":"")+"\u2197";
+      receipt.textContent=walletActionName(last.action||"trade",last.source)+" "+(last.sol?last.sol.toFixed(4)+" SOL ":"")+"\u2197";
       receipt.title="Latest finalized MM action ? "+new Date(last.time).toLocaleString();
       receipt.hidden=false;
     }
