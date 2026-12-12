@@ -12,7 +12,7 @@ async function selectMarket(config){
   stop?.();stop=null;
   reference?.setReferenceActive(false);
   if(activeMint){
-    const {start}=await import("./official-market.js?v=unitprice1");
+    const {start}=await import("./official-market.js?v=mmhistory1");
     if(version===generation){
       stop=start(activeMint,config.snapshot);
       setPending(false);

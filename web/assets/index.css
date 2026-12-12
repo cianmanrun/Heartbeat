@@ -136,3 +136,13 @@
 
 .mm-receipt {margin-left:auto;color:var(--fg);font:11px var(--mono);white-space:nowrap;text-decoration:underline;text-underline-offset:3px;}
 .beat .execution-state {font-size:clamp(18px,2vw,28px);}
+
+.mm-filter {display:inline-flex;align-items:center;gap:7px;background:none;border:0;color:inherit;font:inherit;padding:2px 0;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px;}
+.mm-filter[aria-pressed="true"],.mm-filter:hover {color:var(--fg);text-decoration-style:solid;}
+.mm-filtered .fl,.mm-filtered .fh > :not(.mm-receipt) {display:none;}
+.mm-filtered .fh::before {content:"Finalized MM activity";color:var(--fg);}
+#mmHistory {overflow:auto;min-height:0;color:var(--muted);font:12px/1.5 var(--mono);}
+#mmHistory a {display:grid;grid-template-columns:auto auto 1fr;gap:10px;align-items:baseline;color:inherit;padding:6px 1px;border-bottom:1px solid var(--hair);}
+#mmHistory b {color:var(--fg);font-weight:500;}
+#mmHistory a span {text-align:right;overflow-wrap:anywhere;}
+#mmHistory a:hover span,#mmHistory a:focus-visible span {text-decoration:underline;}

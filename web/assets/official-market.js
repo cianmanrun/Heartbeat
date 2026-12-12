@@ -24,6 +24,44 @@ export function start(mint,initial){
   nextValue.classList.add("execution-state");
   nextValue.querySelector(".u").hidden=true;
   officialRows([],true,null,"HERTZLINE");
+  const history=el("mmHistory"),feed=history.closest(".feed");
+  const legendKey=document.querySelector(".legend").firstElementChild;
+  const toggle=document.createElement("button");
+  toggle.type="button";toggle.className="mm-filter";toggle.innerHTML=legendKey.innerHTML;
+  toggle.setAttribute("aria-controls","mmHistory");toggle.setAttribute("aria-pressed","false");
+  toggle.title="Show finalized Hertzline wallet actions";
+  legendKey.replaceWith(toggle);
+  function showHistory(show){
+    feed.classList.toggle("mm-filtered",show);
+    history.hidden=!show;
+    toggle.setAttribute("aria-pressed",String(show));
+  }
+  toggle.onclick=()=>showHistory(history.hidden);
+  history.textContent="Checking finalized MM actions?";
+  let previousActions="";
+  function updateHistory(actions,coin){
+    if(!Array.isArray(actions))return;
+    const key=JSON.stringify([coin.decimals,coin.symbol,actions]);
+    if(key===previousActions)return;
+    previousActions=key;
+    const rows=[];
+    for(const action of actions){
+      if(!/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(action.hash))continue;
+      const row=document.createElement("a");
+      row.href="https://solscan.io/tx/"+action.hash;row.target="_blank";row.rel="noopener noreferrer";
+      const time=document.createElement("time");time.dateTime=new Date(action.time).toISOString();
+      time.textContent=new Date(action.time).toLocaleTimeString([], {hour12:false});
+      time.title=new Date(action.time).toLocaleString();
+      const kind=document.createElement("b");kind.textContent=(action.action||"trade").replace(/^./,s=>s.toUpperCase());
+      const size=document.createElement("span");
+      if(action.action==="burn" && action.rawTokens!=null){
+        size.textContent=(Number(action.rawTokens)/10**coin.decimals).toLocaleString("en-US",{maximumFractionDigits:6})+" "+coin.symbol;
+      }else if(action.sol!=null){size.textContent=action.sol.toLocaleString("en-US",{maximumFractionDigits:9})+" SOL";}
+      row.append(time,kind,size);rows.push(row);
+    }
+    history.replaceChildren(...rows);
+    if(!rows.length)history.textContent="No finalized MM actions found yet.";
+  }
   function renderStats(){
     if(!coin||!metrics)return;
     const supply=Number(coin.supply)/10**coin.decimals,initial=Number(coin.initialSupply)/10**coin.decimals;
@@ -46,6 +84,7 @@ export function start(mint,initial){
     el("nbI").textContent=metrics.mmState?(labels[metrics.mmState]||metrics.mmState.replaceAll("_"," ")):"Pending";
     el("nbF").textContent="";
     nextValue.title=metrics.checkedAt?"Last executor scan: "+new Date(metrics.checkedAt).toLocaleString():"Waiting for an executor update";
+    updateHistory(metrics.actions,coin);
     const last=metrics.actions?.find(a=>/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(a.hash));
     if(last){
       receipt.href="https://solscan.io/tx/"+last.hash;
@@ -125,5 +164,5 @@ export function start(mint,initial){
     renderStats();renderRows();
   });
   refresh("official-metrics",6500,data=>{metrics=data;coin=data.coin;renderStats();renderRows();});
-  return ()=>{abort.abort();receipt.hidden=true;nextValue.classList.remove("execution-state");nextValue.querySelector(".u").hidden=false;for(const timer of timers)clearTimeout(timer);};
+  return ()=>{abort.abort();showHistory(false);toggle.replaceWith(legendKey);receipt.hidden=true;nextValue.classList.remove("execution-state");nextValue.querySelector(".u").hidden=false;for(const timer of timers)clearTimeout(timer);};
 }
