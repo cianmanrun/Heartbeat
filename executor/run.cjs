@@ -83,7 +83,13 @@ async function main() {
   if(reserve.toBase58()!==identity.buybackReserve) throw Error("Reserve mismatch");
   const rpc=new Connection("https://solana-rpc.publicnode.com",{commitment:"confirmed",fetch:transport,disableRetryOnRateLimit:true});
   if(await rpc.getGenesisHash()!=="5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d") throw Error("Wrong network");
-  const [records,info,mmBalance,reserveBalance]=await Promise.all([registry(mm),request("info"),rpc.getBalance(mm.publicKey),rpc.getBalance(reserve)]);
+  // The worker lock covers both cycles. Only the official market runs between full project scans.
+  const cachePath=path.join(__dirname,"state","project-scan.json");
+  const previous=fs.existsSync(cachePath)?JSON.parse(fs.readFileSync(cachePath,"utf8")):null;
+  const scanStart=Date.now();
+  const full=!previous || previous.startedAt>scanStart || scanStart-previous.startedAt>=300000;
+  const [records,info,mmBalance,reserveBalance]=await Promise.all([
+    full?registry(mm):[],request("info"),rpc.getBalance(mm.publicKey),rpc.getBalance(reserve)]);
   if(info.buybackReserve!==identity.buybackReserve) throw Error("Remote custody mismatch");
   const status={registered:records.length,verified:0,errors:0,projectsState:"idle",buyback:info.buybackMint?"checked":"awaiting_mint",
     mmLamports:String(mmBalance),reserveLamports:String(reserveBalance)};
@@ -96,7 +102,7 @@ async function main() {
   const waiting=prior==="waiting_confirmation"||prior==="review_required";
   const funded=mmBalance>=5000000;
   let submitted=false;
-  if(info.buybackMint) {
+  if(full && info.buybackMint) {
     if(info.buybackMint!==configured) status.buyback="review_required";
     else if(waiting) status.buyback=prior;
     else if(!funded) status.buyback="waiting_fee_payer";
@@ -121,7 +127,12 @@ async function main() {
     } catch {status.errors++;}
   }
   if(status.errors&&!submitted)status.projectsState="review_required";
-  if(waiting)status.projectsState=prior;
+  if(full && waiting)status.projectsState=prior;
+  const projectSnapshot=full?{
+    registered:status.registered,verified:status.verified,errors:status.errors,
+    projectsState:status.projectsState,buyback:status.buyback,projectsCheckedAt:Date.now()
+  }:previous.snapshot;
+  Object.assign(status,projectSnapshot);
   status.officialState=!info.buybackMint?"awaiting_mint":!approved?"review_required":waiting?prior:!funded?"waiting_fee_payer":submitted?"waiting_confirmation":"idle";
   if(approved&&funded&&!waiting&&!submitted){
     try {status.officialState=await require("./official-mm.cjs").runOfficial(rpc,mm,new PublicKey(approved),mmBalance,guard);}
@@ -129,6 +140,10 @@ async function main() {
   }
   status.receipts=readReceipts().filter(r=>!r.failed).slice(-5).reverse().map(({signature,kind,mint,slot})=>({signature,kind,mint,slot}));
   await request("operator",{op:"status",...status},mm);
+  if(full){
+    fs.writeFileSync(cachePath+".new",JSON.stringify({startedAt:scanStart,snapshot:projectSnapshot}),{flush:true});
+    fs.renameSync(cachePath+".new",cachePath);
+  }
   process.stdout.write(JSON.stringify(status));
 }
 main().catch(e=>{process.stderr.write("Execution check failed: "+e.message.slice(0,180));process.exitCode=1;});

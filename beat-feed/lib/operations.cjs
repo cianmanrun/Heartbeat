@@ -8,7 +8,7 @@ const states = ["waiting_fees","waiting_market","waiting_fee_payer","waiting_con
 module.exports = async function operations(req, res, redis) {
   if (req.query.action === "execution" && req.method === "GET") {
     const latest = JSON.parse(await redis("GET","hz:executor:latest") || "null");
-    return res.json({ latest, fresh: !!latest && Date.now()-latest.checkedAt < 900000 });
+    return res.json({ latest, fresh: !!latest && Date.now()-(latest.projectsCheckedAt??latest.checkedAt) < 900000 });
   }
   const body = req.body;
   if (req.method !== "POST" || !body || !Number.isSafeInteger(body.time) || Math.abs(Date.now()-body.time)>90000 ||
@@ -22,6 +22,8 @@ module.exports = async function operations(req, res, redis) {
         ![body.mmLamports,body.reserveLamports].every(n=>/^\d{1,20}$/.test(n))) return res.status(400).end();
     const status = {checkedAt:Date.now(), registered:body.registered,verified:body.verified,errors:body.errors,
       projectsState:body.projectsState,buyback:body.buyback,mmLamports:body.mmLamports,reserveLamports:body.reserveLamports};
+    if(Number.isSafeInteger(body.projectsCheckedAt)&&body.projectsCheckedAt>0&&body.projectsCheckedAt<=status.checkedAt+90000)
+      status.projectsCheckedAt=body.projectsCheckedAt;
     const receipts=body.receipts || [];
     if(body.officialState!==undefined){
       if(!states.includes(body.officialState))return res.status(400).end();

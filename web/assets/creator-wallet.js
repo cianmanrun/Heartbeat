@@ -249,7 +249,7 @@ async function showExecution() {
       waiting_market:"Waiting for an eligible PumpSwap pool.",waiting_fee_payer:"Waiting for network fee funding.",
       waiting_confirmation:"Awaiting onchain confirmation.",review_required:"Execution needs review.",
       submitted:"Transaction submitted.",checked:"Mainnet checks completed."};
-    const time=new Date(latest.checkedAt).toLocaleString();
+    const time=new Date(latest.projectsCheckedAt??latest.checkedAt).toLocaleString();
     panel.textContent=(fresh?"Last mainnet check: ":"Last recorded check (updates delayed): ")+time+". "+
       latest.verified+" verified "+(latest.verified===1?"launch. ":"launches. ")+(labels[latest.projectsState] || "");
     if(latest.officialState){
