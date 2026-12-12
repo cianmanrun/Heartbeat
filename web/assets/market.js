@@ -1,6 +1,15 @@
 import { loadTrades, addTrades, units } from "./candles.js?v=preview1";
-const mint = document.body.dataset.mint;
-const symbol = "$HERTZ";
+const isTestMarket = new URLSearchParams(location.search).get("market") === "test";
+const testMarket = document.getElementById("testMarket");
+const mint = isTestMarket ? testMarket.dataset.mint : document.body.dataset.mint;
+const symbol = isTestMarket ? "TEST" : "$HERTZ";
+const venue = isTestMarket ? "pump.fun" : "PumpSwap";
+if (isTestMarket) {
+  testMarket.hidden = false;
+  document.body.classList.add("test-terminal");
+  document.title = "TEST Coin | Hertzline";
+  document.getElementById("reserveView").hidden = true;
+}
 const quote = "SOL";
 const pair = symbol + "/" + quote;
 const el = (id) => document.getElementById(id);
@@ -50,8 +59,8 @@ function counters() {
         "1 SOL equivalent",
       ]
     : [
-        "PumpSwap",
-        pair + " · PumpSwap",
+        venue,
+        pair + " · " + venue,
         "Rolling 24 hours",
         "Rolling 24 hours",
       ];
@@ -153,12 +162,12 @@ function applyStats(time, values) {
   }
   counters();
 }
-function officialPool() {
+function trackPool() {
   const api = "https://api.geckoterminal.com/api/v2/networks/solana";
   const sol = "So11111111111111111111111111111111111111112";
   let nextStatsAt = 0;
-  let pool,
-    pending = false;
+  let pool = isTestMarket ? testMarket.dataset.pool : null;
+  let pending = false;
   const cacheKey = "hertzline.confirmed.swaps." + mint;
   async function refresh() {
     if (pending || document.hidden) return;
@@ -217,7 +226,7 @@ function officialPool() {
       status(
         lastTradeAt
           ? "Last swap " + new Date(lastTradeAt).toLocaleTimeString()
-          : "Awaiting first swap",
+          : "Awaiting first indexed trade",
       );
       if (Date.now() >= nextStatsAt) {
         nextStatsAt = Date.now() + 60000;
@@ -252,7 +261,7 @@ function officialPool() {
           ? "Last swap " +
               new Date(lastTradeAt).toLocaleTimeString() +
               " · retrying"
-          : "Connecting to pool",
+          : "Trade feed unavailable - retrying",
       );
     } finally {
       pending = false;
@@ -264,9 +273,10 @@ function officialPool() {
 }
 el("tf").querySelectorAll("button").forEach(button => button.disabled = true);
 if (mint) {
-  status("Looking for the token pool");
-  officialPool();
+  status(isTestMarket ? "Checking indexed trades" : "Looking for the token pool");
+  trackPool();
 } else {
-  status("Awaiting token launch");
+  status("Awaiting $HERTZ launch");
+  el("testLink").hidden = false;
   el("previewLink").hidden = false;
 }
