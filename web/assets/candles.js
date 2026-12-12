@@ -832,7 +832,6 @@ export function beatRows(view, offset, count, sequence, reset) {
     const status = c("marketStatus");
     const categories = [[4,"Buy"],[2,"Support"],[1,"Step"],[3,"Return"],[5,"Burn"]];
     const key = document.createElement("span");
-    key.title = "The current $BEAT feed marks candles containing only Heartbeat trades.";
     key.innerHTML = '<i class="hbc"></i><i class="hbc dn"></i>Hertzline only';
     legend.replaceChildren(key);
     for (const [type,name] of categories) {
