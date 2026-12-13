@@ -67,10 +67,11 @@ async function check(){
   const shallow={...unit,depth:8000000000n,inventory:0n};
   assert.equal(choose(shallow,2959000000n,0n,strongSale).amount,20000000n);
 
-  // Run the actual flow parser and decision together for a 2 SOL net sale into a 20 SOL pool.
+  // Run the flow parser and decision at both thresholds: 1.8 SOL sold and 18 SOL remaining.
   const sol=1_000_000_000n;
   const budget=900_000_000n;
-  const externalSale=fixture(false,"outside",22n*sol,20n*sol,2n*sol);
+  const minSale=1_800_000_000n, minDepth=18n*sol;
+  const externalSale=fixture(false,"outside",minDepth+minSale,20n*sol,minSale);
   const verifiedSale=signalFromSwap(externalSale.tx,externalSale.m,[],now);
   const pool={...externalSale.m,inventory:0n};
   const decide=(m,cash,signal,available=true)=>choose(m,cash,0n,signal,{},available);
@@ -79,13 +80,13 @@ async function check(){
   // At zero inventory the retained half of the purchase is worth 0.45 SOL.
   // One lamport separates the two sides of the 94% post-burn limit here.
   assert.equal(decide(pool,948_723_405n,verifiedSale).amount,budget);
-  assert.equal(decide(pool,948_723_404n,verifiedSale).amount,50000000n);
+  assert.equal(decide(pool,948_723_404n,verifiedSale).amount,45000000n);
   assert.equal(decide(pool,2n*sol,null),null);
   assert.equal(decide(pool,2n*sol,{...verifiedSale,drained:false}),null);
-  assert.equal(decide(pool,2n*sol,verifiedSale,false).amount,50000000n);
-  assert.equal(decide(pool,2n*sol,{...verifiedSale,displacement:2n*sol-1n}).amount,50000000n);
-  assert.equal(decide({...pool,depth:20n*sol-1n},2n*sol,verifiedSale).amount,49999999n);
-  assert.equal(decide(pool,919_999_999n,verifiedSale).amount,50000000n);
+  assert.equal(decide(pool,2n*sol,verifiedSale,false).amount,45000000n);
+  assert.equal(decide(pool,2n*sol,{...verifiedSale,displacement:minSale-1n}).amount,45000000n);
+  assert.equal(decide({...pool,depth:minDepth-1n},2n*sol,verifiedSale).amount,44999999n);
+  assert.equal(decide(pool,919_999_999n,verifiedSale).amount,45000000n);
   const nearTarget={...pool,base:sol,effective:sol,inventory:779_033_057n};
   assert.equal(decide(nearTarget,1_001_834_577n,verifiedSale).amount,budget);
   assert(decide(nearTarget,1_001_834_577n,verifiedSale,false).amount<20_000_000n);

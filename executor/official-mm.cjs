@@ -9,7 +9,7 @@ const memo=new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 const buyCap=BigInt(officialBuyCapLamports), sellCap=BigInt(officialSellCapLamports);
 const singleBuyMint="BdUyeYPWcSBSu2ikqtn8MmaNBNjWEbe6mjnUw5FGpump";
 const singleBuyBudget=900_000_000n;
-const singleBuyMinNetSale=2_000_000_000n, singleBuyMinDepth=20_000_000_000n;
+const singleBuyMinNetSale=2n*singleBuyBudget, singleBuyMinDepth=20n*singleBuyBudget;
 const singleBuyMaxShare=94n;
 const burnDivisor=2n; // Half of each new purchase, rounded down in base units.
 const burnCap=30000000n, keep=20000000n, floor=5000000n;
@@ -89,7 +89,7 @@ function choose(m,cash,earmarked,signal,report={},singleBuy=false){
   const gap=below
     ? min(spendable,deficit*burnDivisor/(100n*(burnDivisor-1n)+targetPercent))
     : -deficit/100n;
-  // The net-sale and depth requirements are independent of the single-purchase budget.
+  // Limit the purchase to half of verified net selling and 5% of remaining SOL depth.
   const fullSizeBuy=singleBuy && below && buyCap>=singleBuyBudget &&
     signal.displacement>=singleBuyMinNetSale && depth>=singleBuyMinDepth &&
     withinSingleBuyShare(value+singleBuyBudget-singleBuyBudget/burnDivisor,spendable-singleBuyBudget);
