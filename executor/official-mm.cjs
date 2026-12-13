@@ -10,7 +10,7 @@ const buyCap=BigInt(officialBuyCapLamports), sellCap=BigInt(officialSellCapLampo
 const singleBuyMint="BdUyeYPWcSBSu2ikqtn8MmaNBNjWEbe6mjnUw5FGpump";
 const singleBuyBudget=900_000_000n;
 const singleBuyMinNetSale=2n*singleBuyBudget, singleBuyMinDepth=20n*singleBuyBudget;
-const singleBuyMaxShare=94n;
+const singleBuyMaxShare=99n;
 const burnDivisor=2n; // Half of each new purchase, rounded down in base units.
 const burnCap=30000000n, keep=20000000n, floor=5000000n;
 const min=(...a)=>a.reduce((v,n)=>n<v?n:v);
@@ -179,7 +179,7 @@ async function runOfficial(rpc,mm,mint,cash,guard,report={}){
   if(!signal)return submit(rpc,mm,{...order,guard});
   const result=await submit(rpc,mm,{...order,guard,sourceSignature:signal.signature,sourceSignatures:signal.sourceSignatures,
     checkSignal:async()=>{const valid=await flow.stillCurrent(rpc,m,signal);if(!valid)report.reason='Pool changed or signal expired before submission';return valid;}});
-  if(result==="inventory_limit"){report.reason="Simulated single-buy inventory exceeds 94%";return "idle";}
+  if(result==="inventory_limit"){report.reason=`Simulated single-buy inventory exceeds ${singleBuyMaxShare}%`;return "idle";}
   return result;
 }
 module.exports={market,choose,plan,runOfficial,singleBuyAvailable,singleBuySettlementFits};

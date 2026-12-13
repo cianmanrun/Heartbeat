@@ -78,9 +78,9 @@ async function check(){
   assert.deepEqual(decide(pool,2n*sol,verifiedSale),{action:"buy",amount:budget,singleBuy:true});
   assert.deepEqual(decide({...pool,inventory:10000000n},2n*sol,verifiedSale),{action:"support",amount:budget,singleBuy:true});
   // At zero inventory the retained half of the purchase is worth 0.45 SOL.
-  // One lamport separates the two sides of the 94% post-burn limit here.
-  assert.equal(decide(pool,948_723_405n,verifiedSale).amount,budget);
-  assert.equal(decide(pool,948_723_404n,verifiedSale).amount,45000000n);
+  // One lamport separates the two sides of the 99% post-burn limit here.
+  assert.equal(decide(pool,924_545_455n,verifiedSale).amount,budget);
+  assert.equal(decide(pool,924_545_454n,verifiedSale).amount,45000000n);
   assert.equal(decide(pool,2n*sol,null),null);
   assert.equal(decide(pool,2n*sol,{...verifiedSale,drained:false}),null);
   assert.equal(decide(pool,2n*sol,verifiedSale,false).amount,45000000n);
@@ -91,17 +91,17 @@ async function check(){
   assert.equal(decide(nearTarget,1_001_834_577n,verifiedSale).amount,budget);
   assert(decide(nearTarget,1_001_834_577n,verifiedSale,false).amount<20_000_000n);
   assert.equal(decide({...nearTarget,inventory:900000000n},1_001_834_577n,verifiedSale),null);
-  // Exactly 94% in the signed simulation. One extra lamport of fees or pool SOL must reject it.
+  // Exactly 99% in the signed simulation. One extra lamport of fees or pool SOL must reject it.
   function vault(units){
     const data=Buffer.alloc(72);
     data.writeBigUInt64LE(units,64);
     return {data:[data.toString("base64"),"base64"]};
   }
-  const walletAfter={lamports:80_000_000};
-  const retained=940_000_000n;
+  const walletAfter={lamports:30_000_000};
+  const retained=990_000_000n;
   const marked=(wallet,base,quote)=>singleBuySettlementFits(retained,sol,wallet,[base,quote]);
   assert.equal(marked(walletAfter,vault(20n*sol),vault(19n*sol)),true);
-  assert.equal(marked({lamports:79_999_999},vault(20n*sol),vault(19n*sol)),false);
+  assert.equal(marked({lamports:29_999_999},vault(20n*sol),vault(19n*sol)),false);
   assert.equal(marked(walletAfter,vault(20n*sol),vault(19n*sol+1n)),false);
   assert.equal(marked(walletAfter,null,vault(19n*sol)),false);
   assert.equal(marked(walletAfter,vault(20n*sol),null),false);
