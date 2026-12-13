@@ -67,11 +67,11 @@ async function check(){
   const shallow={...unit,depth:8000000000n,inventory:0n};
   assert.equal(choose(shallow,2959000000n,0n,strongSale).amount,20000000n);
 
-  // Run the flow parser and decision at both thresholds: 1.8 SOL sold and 18 SOL remaining.
+  // Run the flow parser and decision together at the 18 SOL remaining depth boundary.
   const sol=1_000_000_000n;
   const budget=900_000_000n;
-  const minSale=1_800_000_000n, minDepth=18n*sol;
-  const externalSale=fixture(false,"outside",minDepth+minSale,20n*sol,minSale);
+  const minDepth=18n*sol;
+  const externalSale=fixture(false,"outside",20n*sol,20n*sol,2n*sol);
   const verifiedSale=signalFromSwap(externalSale.tx,externalSale.m,[],now);
   const pool={...externalSale.m,inventory:0n};
   const decide=(m,cash,signal,available=true)=>choose(m,cash,0n,signal,{},available);
@@ -84,7 +84,12 @@ async function check(){
   assert.equal(decide(pool,2n*sol,null),null);
   assert.equal(decide(pool,2n*sol,{...verifiedSale,drained:false}),null);
   assert.equal(decide(pool,2n*sol,verifiedSale,false).amount,45000000n);
-  assert.equal(decide(pool,2n*sol,{...verifiedSale,displacement:minSale-1n}).amount,45000000n);
+  // A 0.2 SOL net sale qualifies in a 20 SOL starting pool. One lamport less produces no signal.
+  for(const [sold,expected] of [[200_000_000n,budget],[199_999_999n,undefined]]){
+    const small=fixture(false,"outside",20n*sol,20n*sol,sold);
+    const signal=signalFromSwap(small.tx,small.m,[],now);
+    assert.equal(decide({...small.m,inventory:0n},2n*sol,signal)?.amount,expected);
+  }
   assert.equal(decide({...pool,depth:minDepth-1n},2n*sol,verifiedSale).amount,44999999n);
   assert.equal(decide(pool,919_999_999n,verifiedSale).amount,45000000n);
   const nearTarget={...pool,base:sol,effective:sol,inventory:779_033_057n};
