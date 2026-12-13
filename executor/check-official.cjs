@@ -2,6 +2,7 @@
 const {Connection,PublicKey,ComputeBudgetProgram,TransactionMessage,VersionedTransaction}=require("@solana/web3.js");
 const {transport}=require("./network.cjs");
 const {market,choose,plan}=require("./official-mm.cjs");
+const {decodeBurnCheckedInstruction,TokenInstruction}=require("@solana/spl-token");
 const assert=require("node:assert/strict");
 
 const rpc=new Connection(process.env.HERTZ_TEST_RPC||"https://api.mainnet.solana.com",{commitment:"confirmed",fetch:transport});
@@ -37,10 +38,13 @@ async function check(){
       const planState=sellOrBurn?{...m,inventory:m.inventory+acquired}:m;
       if(sellOrBurn&&m.curve)planState.curve={...m.curve,realQuoteReserves:m.curve.realQuoteReserves.addn(9000000)};
       const order=await plan(planState,action,sellOrBurn?acquired/5n:6000000n);
-      if(action==="buy")assert.equal(BigInt(order.burnLedger),BigInt(order.tokenDelta)/2n);
+      if(action==="buy")assert.equal(BigInt(order.burnLedger),BigInt(order.tokenDelta));
       if(action==="support"){
         const gross=BigInt((await plan(m,"buy",6000000n)).tokenDelta);
-        assert.equal(BigInt(order.tokenDelta),gross-gross/2n);
+        const burns=order.instructions.filter(ix=>ix.programId.equals(m.tokenProgram)&&ix.data[0]===TokenInstruction.BurnChecked);
+        assert.equal(burns.length,1);
+        assert.equal(decodeBurnCheckedInstruction(burns[0],m.tokenProgram).data.amount,gross);
+        assert.equal(order.tokenDelta,"0");
         assert.equal(order.burnLedger,"0");
       }
       const keys=order.checks.map(c=>c.address);

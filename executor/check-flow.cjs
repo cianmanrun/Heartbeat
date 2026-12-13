@@ -77,8 +77,8 @@ async function check(){
   const decide=(m,cash,signal,available=true)=>choose(m,cash,0n,signal,{},available);
   assert.deepEqual(decide(pool,2n*sol,verifiedSale),{action:"buy",amount:budget,singleBuy:true});
   assert.deepEqual(decide({...pool,inventory:10000000n},2n*sol,verifiedSale),{action:"support",amount:budget,singleBuy:true});
-  // At zero inventory the retained half of the purchase is worth 0.45 SOL.
-  // One lamport separates the two sides of the 99% post-burn limit here.
+  // The sizing check conservatively budgets as if 0.45 SOL remained in inventory.
+  // One lamport separates the two sides of its 99% limit here.
   assert.equal(decide(pool,924_545_455n,verifiedSale).amount,budget);
   assert.equal(decide(pool,924_545_454n,verifiedSale).amount,45000000n);
   assert.equal(decide(pool,2n*sol,null),null);
@@ -123,6 +123,11 @@ async function check(){
   assert.equal(marked(walletAfter,vault(20n*sol),vault(19n*sol+1n)),false);
   assert.equal(marked(walletAfter,null,vault(19n*sol)),false);
   assert.equal(marked(walletAfter,vault(20n*sol),null),false);
+  // Burn only the outstanding ledger balance even if the wallet has other tokens and trading stops.
+  const held={...unit,inventory:100_000_000n};
+  assert.deepEqual(choose(held,sol,42_000_000n,null),{action:"burn",amount:30_000_000n});
+  assert.deepEqual(choose(held,sol,12_000_000n,null),{action:"burn",amount:12_000_000n});
+  assert.equal(choose(held,sol,0n,null),null);
   const hertzMint="BdUyeYPWcSBSu2ikqtn8MmaNBNjWEbe6mjnUw5FGpump";
   const receipt={mint:hertzMint,kind:"official_buy",budget:Number(budget),failed:false};
   assert.equal(singleBuyAvailable(hertzMint,[]),true);

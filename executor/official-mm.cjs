@@ -11,7 +11,8 @@ const singleBuyMint="BdUyeYPWcSBSu2ikqtn8MmaNBNjWEbe6mjnUw5FGpump";
 const singleBuyBudget=900_000_000n;
 const singleBuyMinDepth=20n*singleBuyBudget;
 const singleBuyMaxShare=99n;
-const burnDivisor=2n; // Half of each new purchase, rounded down in base units.
+// Keep existing SOL budgets conservative when changing how acquired tokens are settled.
+const buySizingRetentionPercent=50n;
 const burnCap=30000000n, keep=20000000n, floor=5000000n;
 const min=(...a)=>a.reduce((v,n)=>n<v?n:v);
 const big=v=>BigInt(v.toString());
@@ -84,15 +85,14 @@ function choose(m,cash,earmarked,signal,report={},singleBuy=false){
   if(!below&&!above){report.reason="Signal direction does not match the inventory target";return null;}
   const targetPercent=isReturn?50n:inventoryTarget;
   const deficit=total*targetPercent-value*100n;
-  // A buy spends its full quote and retains only the unburned tokens. A sale
-  // shifts value from tokens into SOL. Round the resulting notional down.
+  // Size using the established retention assumption. Settlement burns the entire acquisition.
   const gap=below
-    ? min(spendable,deficit*burnDivisor/(100n*(burnDivisor-1n)+targetPercent))
+    ? min(spendable,deficit*100n/(100n*buySizingRetentionPercent+targetPercent*(100n-buySizingRetentionPercent)))
     : -deficit/100n;
   // The fixed-budget purchase has its own 1% threshold, independent of ordinary Buy and Support.
   const fullSizeBuy=singleBuy && below && signal.reachesOnePercent===true && buyCap>=singleBuyBudget &&
     depth>=singleBuyMinDepth &&
-    withinSingleBuyShare(value+singleBuyBudget-singleBuyBudget/burnDivisor,spendable-singleBuyBudget);
+    withinSingleBuyShare(value+singleBuyBudget*buySizingRetentionPercent/100n,spendable-singleBuyBudget);
   const buyAction=inventory>0n&&value*100n<total*15n?"support":"buy";
   if(fullSizeBuy)return {action:buyAction,amount:singleBuyBudget,singleBuy:true};
   const size=min(gap,signal.displacement/10n,below?buyCap:sellCap,depth/400n);
@@ -121,8 +121,8 @@ async function plan(m,action,size,singleBuy=false){
     if(m.curve)instructions.push(createAssociatedTokenAccountIdempotentInstruction(user,ata,user,mint,tokenProgram),
       await PUMP_SDK.getBuyInstructionRaw({...curveIx,amount:q.base,solAmount:q.maxQuote}));
     else instructions.push(...await PUMP_AMM_SDK.buyInstructions(s,q.base,q.maxQuote));
-    if(action==="support")burn=tokenDelta/burnDivisor;
-    else accrued=tokenDelta/burnDivisor;
+    if(action==="support")burn=tokenDelta;
+    else accrued=tokenDelta;
   }else if(action==="step"||action==="return"){
     if(size>m.inventory)throw Error("Insufficient inventory");
     const curveOut=m.curve&&getSellSolAmountFromTokenAmount({...m.params,amount:bn(size)});
