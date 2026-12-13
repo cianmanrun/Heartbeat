@@ -37,7 +37,7 @@ async function reconcile(rpc,approvedMint) {
     await rpc.sendRawTransaction(Buffer.from(p.wire,"base64"),{maxRetries:1,preflightCommitment:"confirmed"});
   return "waiting_confirmation";
 }
-async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,owner=null,officialDebit=0,burnLedger="0",tokenDelta="0",guard,sourceSignature,sourceSignatures,checkSignal}) {
+async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,owner=null,officialDebit=0,burnLedger="0",tokenDelta="0",guard,sourceSignature,sourceSignatures,checkSignal,simulationLimit}) {
   if (fs.existsSync(pending)) throw Error("Outstanding transaction");
   const day=usage();
   const buying=kind==="official_buy" || kind==="official_support";
@@ -54,7 +54,7 @@ async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,
   tx.sign([mm,...signers]);
   const bytes=Buffer.from(tx.serialize());
   if (bytes.length>1232) throw Error("Transaction exceeds network packet limit");
-  const addresses=[payer,...checks.map(c=>c.address)];
+  const addresses=[payer,...checks.map(c=>c.address),...(simulationLimit?.addresses||[])];
   const before=await rpc.getMultipleAccountsInfoAndContext(addresses);
   const fee=(await rpc.getFeeForMessage(message)).value;
   if (!fee || fee>30000) throw Error("Unexpected network fee");
@@ -66,6 +66,7 @@ async function submit(rpc,mm,{instructions,signers=[],checks,kind,mint,budget=0,
      (officialDebit&&(!buying||officialDebit>budget)))throw Error("Invalid official treasury debit");
   if (before.value[0].lamports-value.accounts[0].lamports>fee+3000000+officialDebit) throw Error("Fee payer debit exceeded");
   checks.forEach((c,i)=>{if (!c.ok(before.value[i+1],value.accounts[i+1])) throw Error("Simulated settlement mismatch");});
+  if(simulationLimit&&!simulationLimit.ok(value.accounts[0],value.accounts.slice(1+checks.length)))return "inventory_limit";
   if(guard&&!await guard())throw Error("Official mint changed");
   if(checkSignal && !await checkSignal())return "idle";
   const signature=bs58.encode(tx.signatures[0]);

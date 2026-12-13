@@ -4,7 +4,7 @@ const bs58=require("bs58").default;
 const {PUMP_AMM_PROGRAM_ID,pumpAmmJson}=require("@pump-fun/pump-swap-sdk");
 const {NATIVE_MINT,TOKEN_PROGRAM_ID}=require("@solana/spl-token");
 const {netSignal,stillCurrent}=require("./external-flow.cjs");
-const {choose,singleBuyAvailable}=require("./official-mm.cjs");
+const {choose,singleBuyAvailable,singleBuySettlementFits}=require("./official-mm.cjs");
 const identity=require("../beat-feed/authority.json");
 const before=20000000000n, size=300000000n, now=1700000000000;
 function signalFromSwap(tx,m,receipts,when){ return netSignal([tx],m,receipts,when); }
@@ -74,18 +74,36 @@ async function check(){
   const verifiedSale=signalFromSwap(externalSale.tx,externalSale.m,[],now);
   const pool={...externalSale.m,inventory:0n};
   const decide=(m,cash,signal,available=true)=>choose(m,cash,0n,signal,{},available);
-  assert.deepEqual(decide(pool,2n*sol,verifiedSale),{action:"buy",amount:budget});
-  assert.deepEqual(decide({...pool,inventory:10000000n},2n*sol,verifiedSale),{action:"support",amount:budget});
-  // At zero inventory these balances put the post-burn 45% gap either side of 0.9 SOL.
-  assert.equal(decide(pool,1_470_000_000n,verifiedSale).amount,budget);
-  assert.equal(decide(pool,1_469_999_999n,verifiedSale).amount,50000000n);
+  assert.deepEqual(decide(pool,2n*sol,verifiedSale),{action:"buy",amount:budget,singleBuy:true});
+  assert.deepEqual(decide({...pool,inventory:10000000n},2n*sol,verifiedSale),{action:"support",amount:budget,singleBuy:true});
+  // At zero inventory the retained half of the purchase is worth 0.45 SOL.
+  // One lamport separates the two sides of the 94% post-burn limit here.
+  assert.equal(decide(pool,948_723_405n,verifiedSale).amount,budget);
+  assert.equal(decide(pool,948_723_404n,verifiedSale).amount,50000000n);
   assert.equal(decide(pool,2n*sol,null),null);
   assert.equal(decide(pool,2n*sol,{...verifiedSale,drained:false}),null);
   assert.equal(decide(pool,2n*sol,verifiedSale,false).amount,50000000n);
   assert.equal(decide(pool,2n*sol,{...verifiedSale,displacement:2n*sol-1n}).amount,50000000n);
   assert.equal(decide({...pool,depth:20n*sol-1n},2n*sol,verifiedSale).amount,49999999n);
-  assert.equal(decide(pool,sol,verifiedSale).amount,50000000n);
-  assert.equal(decide({...pool,inventory:500000000n},2n*sol,verifiedSale).amount,50000000n);
+  assert.equal(decide(pool,919_999_999n,verifiedSale).amount,50000000n);
+  const nearTarget={...pool,base:sol,effective:sol,inventory:779_033_057n};
+  assert.equal(decide(nearTarget,1_001_834_577n,verifiedSale).amount,budget);
+  assert(decide(nearTarget,1_001_834_577n,verifiedSale,false).amount<20_000_000n);
+  assert.equal(decide({...nearTarget,inventory:900000000n},1_001_834_577n,verifiedSale),null);
+  // Exactly 94% in the signed simulation. One extra lamport of fees or pool SOL must reject it.
+  function vault(units){
+    const data=Buffer.alloc(72);
+    data.writeBigUInt64LE(units,64);
+    return {data:[data.toString("base64"),"base64"]};
+  }
+  const walletAfter={lamports:80_000_000};
+  const retained=940_000_000n;
+  const marked=(wallet,base,quote)=>singleBuySettlementFits(retained,sol,wallet,[base,quote]);
+  assert.equal(marked(walletAfter,vault(20n*sol),vault(19n*sol)),true);
+  assert.equal(marked({lamports:79_999_999},vault(20n*sol),vault(19n*sol)),false);
+  assert.equal(marked(walletAfter,vault(20n*sol),vault(19n*sol+1n)),false);
+  assert.equal(marked(walletAfter,null,vault(19n*sol)),false);
+  assert.equal(marked(walletAfter,vault(20n*sol),null),false);
   const hertzMint="BdUyeYPWcSBSu2ikqtn8MmaNBNjWEbe6mjnUw5FGpump";
   const receipt={mint:hertzMint,kind:"official_buy",budget:Number(budget),failed:false};
   assert.equal(singleBuyAvailable(hertzMint,[]),true);

@@ -10,6 +10,7 @@ const buyCap=BigInt(officialBuyCapLamports), sellCap=BigInt(officialSellCapLampo
 const singleBuyMint="BdUyeYPWcSBSu2ikqtn8MmaNBNjWEbe6mjnUw5FGpump";
 const singleBuyBudget=900_000_000n;
 const singleBuyMinNetSale=2_000_000_000n, singleBuyMinDepth=20_000_000_000n;
+const singleBuyMaxShare=94n;
 const burnDivisor=2n; // Half of each new purchase, rounded down in base units.
 const burnCap=30000000n, keep=20000000n, floor=5000000n;
 const min=(...a)=>a.reduce((v,n)=>n<v?n:v);
@@ -53,6 +54,16 @@ function singleBuyAvailable(mint,receipts){
   return mint===singleBuyMint && !receipts.some(r=>r.mint===mint && !r.failed &&
     (r.kind==="official_buy"||r.kind==="official_support") && r.budget>=Number(singleBuyBudget));
 }
+function withinSingleBuyShare(value,cash){
+  return cash>=0n && value*100n<=(value+cash)*singleBuyMaxShare;
+}
+function singleBuySettlementFits(retained,virtualQuote,wallet,[baseVault,quoteVault]){
+  const baseAfter=amount(baseVault);
+  if(!wallet||!quoteVault||baseAfter<=0n)return false;
+  const quoteAfter=amount(quoteVault)+virtualQuote;
+  // Compare using the simulated closing price and cash after fees, without rounding the share.
+  return quoteAfter>0n && withinSingleBuyShare(retained*quoteAfter,(BigInt(wallet.lamports)-keep)*baseAfter);
+}
 function choose(m,cash,earmarked,signal,report={},singleBuy=false){
   const {inventory,base,effective,depth}=m;
   const value=inventory*effective/base;
@@ -79,17 +90,20 @@ function choose(m,cash,earmarked,signal,report={},singleBuy=false){
     ? min(spendable,deficit*burnDivisor/(100n*(burnDivisor-1n)+targetPercent))
     : -deficit/100n;
   // The net-sale and depth requirements are independent of the single-purchase budget.
-  const fullSizeBuy=singleBuy && below && gap>=singleBuyBudget && buyCap>=singleBuyBudget &&
-    signal.displacement>=singleBuyMinNetSale && depth>=singleBuyMinDepth;
-  const size=fullSizeBuy?singleBuyBudget:min(gap,signal.displacement/10n,below?buyCap:sellCap,depth/400n);
+  const fullSizeBuy=singleBuy && below && buyCap>=singleBuyBudget &&
+    signal.displacement>=singleBuyMinNetSale && depth>=singleBuyMinDepth &&
+    withinSingleBuyShare(value+singleBuyBudget-singleBuyBudget/burnDivisor,spendable-singleBuyBudget);
+  const buyAction=inventory>0n&&value*100n<total*15n?"support":"buy";
+  if(fullSizeBuy)return {action:buyAction,amount:singleBuyBudget,singleBuy:true};
+  const size=min(gap,signal.displacement/10n,below?buyCap:sellCap,depth/400n);
   if(size<floor){report.reason=gap<floor?"Inventory adjustment below minimum size":"External flow or pool depth limits size";return null;}
-  if(below)return {action:inventory>0n&&value*100n<total*15n?"support":"buy",amount:size};
+  if(below)return {action:buyAction,amount:size};
   const free=inventory>earmarked?inventory-earmarked:0n;
   const rawAmount=min(size*base/effective,free);
   if(rawAmount<=0n||rawAmount*effective/base<floor){report.reason="Sellable inventory below minimum size";return null;}
   return {action:isReturn?"return":"step",amount:rawAmount};
 }
-async function plan(m,action,size){
+async function plan(m,action,size,singleBuy=false){
   const {s,user,mint,token,tokenProgram}=m;
   const params=s&&{slippage:0.5,quoteTransferFee:s.quoteTransferFee,tradeV2:false,baseReserve:s.poolBaseAmount,quoteReserve:s.poolQuoteAmount,
     virtualQuoteReserves:s.pool.virtualQuoteReserves,baseMintAccount:s.baseMintAccount,baseMint:mint,coinCreator:s.pool.coinCreator,creator:s.pool.creator,
@@ -133,8 +147,16 @@ async function plan(m,action,size){
   checks.push({address:ata,ok:(a,b)=>b&&raw(b).subarray(0,32).equals(mint.toBuffer())&&raw(b).subarray(32,64).equals(user.toBuffer())&&amount(b)-amount(a)===tokenDelta});
   checks.push({address:user,ok:(_a,b)=>b&&BigInt(b.lamports)>=keep});
   instructions.push(new TransactionInstruction({programId:memo,keys:[],data:Buffer.from("Hertzline/v1/"+action+"/"+mint.toString())}));
-  return {kind:"official_"+action,mint,budget:Number(budget),instructions,checks,officialDebit:Number(debit),tokenDelta:tokenDelta.toString(),
+  const order={kind:"official_"+action,mint,budget:Number(budget),instructions,checks,officialDebit:Number(debit),tokenDelta:tokenDelta.toString(),
     burnLedger:(action==="burn"?-burn:accrued).toString()};
+  if(singleBuy){
+    const retained=m.inventory+tokenDelta-accrued;
+    order.simulationLimit={
+      addresses:[s.pool.poolBaseTokenAccount,s.pool.poolQuoteTokenAccount],
+      ok:(wallet,vaults)=>singleBuySettlementFits(retained,big(s.pool.virtualQuoteReserves),wallet,vaults)
+    };
+  }
+  return order;
 }
 async function runOfficial(rpc,mm,mint,cash,guard,report={}){
   if(BigInt(cash)<=keep)return "waiting_fee_payer";
@@ -153,9 +175,11 @@ async function runOfficial(rpc,mm,mint,cash,guard,report={}){
   }
   if(!choice)return "idle";
   report.reason="Selected "+choice.action;
-  const order=await plan(m,choice.action,choice.amount);
+  const order=await plan(m,choice.action,choice.amount,choice.singleBuy);
   if(!signal)return submit(rpc,mm,{...order,guard});
-  return submit(rpc,mm,{...order,guard,sourceSignature:signal.signature,sourceSignatures:signal.sourceSignatures,
+  const result=await submit(rpc,mm,{...order,guard,sourceSignature:signal.signature,sourceSignatures:signal.sourceSignatures,
     checkSignal:async()=>{const valid=await flow.stillCurrent(rpc,m,signal);if(!valid)report.reason='Pool changed or signal expired before submission';return valid;}});
+  if(result==="inventory_limit"){report.reason="Simulated single-buy inventory exceeds 94%";return "idle";}
+  return result;
 }
-module.exports={market,choose,plan,runOfficial,singleBuyAvailable};
+module.exports={market,choose,plan,runOfficial,singleBuyAvailable,singleBuySettlementFits};
