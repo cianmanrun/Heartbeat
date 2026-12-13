@@ -95,8 +95,11 @@ function netSignal(txs,m,receipts,now) {
   const tip=changes[0],oldest=changes.at(-1);
   if(tip.after!==BigInt(m.s.poolQuoteAmount.toString()) || tip.baseAfter!==m.base)return null;
   const delta=tip.after-oldest.before, drained=delta<0n, displacement=drained?-delta:delta;
-  if(displacement*100n<oldest.before || (drained ? tip.baseAfter<=oldest.baseBefore : tip.baseAfter>=oldest.baseBefore))return null;
-  return {signature:tip.signature,sourceSignatures:changes.map(c=>c.signature),slot:tip.slot,
+  const reachesOnePercent=displacement*100n>=oldest.before;
+  // Ordinary inventory purchases recognize 0.001% net selling; sales still need 1% net buying.
+  if(drained ? displacement*100_000n<oldest.before : !reachesOnePercent)return null;
+  if(drained ? tip.baseAfter<=oldest.baseBefore : tip.baseAfter>=oldest.baseBefore)return null;
+  return {signature:tip.signature,sourceSignatures:changes.map(c=>c.signature),slot:tip.slot,reachesOnePercent,
     expiresAt:Math.min(...changes.map(c=>c.time))+lifetimeMs,drained,displacement,after:tip.after,baseAfter:tip.baseAfter};
 }
 async function transaction(rpc,head) {

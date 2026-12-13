@@ -89,8 +89,8 @@ function choose(m,cash,earmarked,signal,report={},singleBuy=false){
   const gap=below
     ? min(spendable,deficit*burnDivisor/(100n*(burnDivisor-1n)+targetPercent))
     : -deficit/100n;
-  // The flow parser already enforces a 1% external net move. Keep the budget within 5% of remaining depth.
-  const fullSizeBuy=singleBuy && below && buyCap>=singleBuyBudget &&
+  // The fixed-budget purchase has its own 1% threshold, independent of ordinary Buy and Support.
+  const fullSizeBuy=singleBuy && below && signal.reachesOnePercent===true && buyCap>=singleBuyBudget &&
     depth>=singleBuyMinDepth &&
     withinSingleBuyShare(value+singleBuyBudget-singleBuyBudget/burnDivisor,spendable-singleBuyBudget);
   const buyAction=inventory>0n&&value*100n<total*15n?"support":"buy";

@@ -84,11 +84,24 @@ async function check(){
   assert.equal(decide(pool,2n*sol,null),null);
   assert.equal(decide(pool,2n*sol,{...verifiedSale,drained:false}),null);
   assert.equal(decide(pool,2n*sol,verifiedSale,false).amount,45000000n);
-  // A 0.2 SOL net sale qualifies in a 20 SOL starting pool. One lamport less produces no signal.
-  for(const [sold,expected] of [[200_000_000n,budget],[199_999_999n,undefined]]){
+  // Separate signal detection, the minimum executable ordinary order, and the fixed-budget threshold.
+  for(const [sold,detected,expected] of [
+    [199_999n,false,undefined],[200_000n,true,undefined],
+    [49_999_999n,true,undefined],[50_000_000n,true,5_000_000n],
+    [125_100_000n,true,12_510_000n],[199_999_999n,true,19_999_999n],[200_000_000n,true,budget]
+  ]){
     const small=fixture(false,"outside",20n*sol,20n*sol,sold);
     const signal=signalFromSwap(small.tx,small.m,[],now);
+    assert.equal(Boolean(signal),detected);
     assert.equal(decide({...small.m,inventory:0n},2n*sol,signal)?.amount,expected);
+    if(expected && sold<200_000_000n){
+      const support=decide({...small.m,inventory:10_000_000n},2n*sol,signal);
+      assert.deepEqual(support,{action:"support",amount:expected});
+    }
+  }
+  for(const [bought,valid] of [[199_999_999n,false],[200_000_000n,true]]){
+    const small=fixture(true,"outside",20n*sol,20n*sol,bought);
+    assert.equal(Boolean(signalFromSwap(small.tx,small.m,[],now)),valid);
   }
   assert.equal(decide({...pool,depth:minDepth-1n},2n*sol,verifiedSale).amount,44999999n);
   assert.equal(decide(pool,919_999_999n,verifiedSale).amount,45000000n);
@@ -170,7 +183,12 @@ async function check(){
   for(const recovery of [180000000n,size]){
     const rebound=fixture(true,"outside",before-size,before+size,recovery);
     rebound.tx.transaction.signatures[0]="recovered";
-    assert.equal(netSignal([rebound.tx,first.tx],rebound.m,[],now),null);
+    const net=netSignal([rebound.tx,first.tx],rebound.m,[],now);
+    if(recovery===size)assert.equal(net,null);
+    else{
+      assert.equal(net.displacement,size-recovery);
+      assert.equal(net.reachesOnePercent,false);
+    }
   }
   const routed=fixture(false);
   const outer=routed.tx.transaction.message.instructions;
